@@ -17,7 +17,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from komputer_ai.models.v1_pod_spec import V1PodSpec
 from komputer_ai.models.v1alpha1_storage_spec import V1alpha1StorageSpec
@@ -29,12 +29,10 @@ class AgentResponse(BaseModel):
     """
     AgentResponse
     """ # noqa: E501
-    completion_time: Optional[StrictStr] = Field(default=None, alias="completionTime")
     connectors: Optional[List[StrictStr]] = Field(default=None, description="KomputerConnector names attached to this agent")
     created_at: Optional[StrictStr] = Field(default=None, alias="createdAt")
     errors: Optional[List[StrictStr]] = Field(default=None, description="Errors are non-fatal failures that occurred during the request (e.g. CR was patched but live-pod sync failed). The CR change still took effect; the UI can surface these as toasts so the user knows something didn't fully apply.")
     instructions: Optional[StrictStr] = Field(default=None, description="User task (spec.instructions)")
-    labels: Optional[Dict[str, StrictStr]] = None
     last_task_cost_usd: Optional[StrictStr] = Field(default=None, alias="lastTaskCostUSD")
     last_task_message: Optional[StrictStr] = Field(default=None, alias="lastTaskMessage")
     lifecycle: Optional[StrictStr] = None
@@ -49,15 +47,13 @@ class AgentResponse(BaseModel):
     queue_reason: Optional[StrictStr] = Field(default=None, alias="queueReason")
     secrets: Optional[List[StrictStr]] = Field(default=None, description="Key names from K8s Secrets (not values)")
     skills: Optional[List[StrictStr]] = Field(default=None, description="KomputerSkill names attached to this agent")
-    squad: Optional[StrictBool] = Field(default=None, description="True when this agent is managed by a KomputerSquad")
-    squad_name: Optional[StrictStr] = Field(default=None, description="Name of the squad managing this agent (when Squad=true)", alias="squadName")
     status: Optional[StrictStr] = None
     storage: Optional[V1alpha1StorageSpec] = None
     system_prompt: Optional[StrictStr] = Field(default=None, description="Custom system prompt (spec.systemPrompt)", alias="systemPrompt")
     task_status: Optional[StrictStr] = Field(default=None, alias="taskStatus")
     total_cost_usd: Optional[StrictStr] = Field(default=None, alias="totalCostUSD")
     total_tokens: Optional[StrictInt] = Field(default=None, alias="totalTokens")
-    __properties: ClassVar[List[str]] = ["completionTime", "connectors", "createdAt", "errors", "instructions", "labels", "lastTaskCostUSD", "lastTaskMessage", "lifecycle", "memories", "model", "modelContextWindow", "name", "namespace", "podSpec", "priority", "queuePosition", "queueReason", "secrets", "skills", "squad", "squadName", "status", "storage", "systemPrompt", "taskStatus", "totalCostUSD", "totalTokens"]
+    __properties: ClassVar[List[str]] = ["connectors", "createdAt", "errors", "instructions", "lastTaskCostUSD", "lastTaskMessage", "lifecycle", "memories", "model", "modelContextWindow", "name", "namespace", "podSpec", "priority", "queuePosition", "queueReason", "secrets", "skills", "status", "storage", "systemPrompt", "taskStatus", "totalCostUSD", "totalTokens"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -116,12 +112,10 @@ class AgentResponse(BaseModel):
             return cls.model_validate(obj)
 
         _obj = cls.model_validate({
-            "completionTime": obj.get("completionTime"),
             "connectors": obj.get("connectors"),
             "createdAt": obj.get("createdAt"),
             "errors": obj.get("errors"),
             "instructions": obj.get("instructions"),
-            "labels": obj.get("labels"),
             "lastTaskCostUSD": obj.get("lastTaskCostUSD"),
             "lastTaskMessage": obj.get("lastTaskMessage"),
             "lifecycle": obj.get("lifecycle"),
@@ -136,8 +130,6 @@ class AgentResponse(BaseModel):
             "queueReason": obj.get("queueReason"),
             "secrets": obj.get("secrets"),
             "skills": obj.get("skills"),
-            "squad": obj.get("squad"),
-            "squadName": obj.get("squadName"),
             "status": obj.get("status"),
             "storage": V1alpha1StorageSpec.from_dict(obj["storage"]) if obj.get("storage") is not None else None,
             "systemPrompt": obj.get("systemPrompt"),

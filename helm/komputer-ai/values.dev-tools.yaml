@@ -1,0 +1,208 @@
+# komputer-ai — dev-tools EKS environment
+# Usage:
+#   helm install komputer-ai oci://ghcr.io/komputer-ai/charts/komputer-ai \
+#     -f helm/komputer-ai/values.dev-tools.yaml \
+#     -n komputer-ai --create-namespace
+#
+# Prerequisites:
+#   kubectl create secret generic anthropic-api-key \
+#     --from-literal=api-key=sk-ant-... -n komputer-ai
+#
+# Replace every occurrence of YOUR_DOMAIN with your actual ingress domain.
+
+# ── Anthropic API key ──────────────────────────────────────────────────────────
+anthropicApiKeySecret:
+  name: api-keys   # synced from AWS SM: tools/komputer-ai/api-keys
+  key: anthropic-api-key
+
+# ── Operator ───────────────────────────────────────────────────────────────────
+operator:
+  image:
+    repository: ghcr.io/komputer-ai/komputer-operator
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicas: 1
+  leaderElect: true
+  resources:
+    limits:
+      cpu: 500m
+      memory: 128Mi
+    requests:
+      cpu: 10m
+      memory: 64Mi
+
+# ── API ────────────────────────────────────────────────────────────────────────
+api:
+  image:
+    repository: ghcr.io/komputer-ai/komputer-api
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicas: 1
+  service:
+    type: ClusterIP
+    port: 8080
+  resources:
+    limits:
+      cpu: 500m
+      memory: 256Mi
+    requests:
+      cpu: 50m
+      memory: 128Mi
+  ingress:
+    enabled: true
+    className: nginx
+    annotations:
+      # Required for WebSocket and SSE (agent event streaming)
+      nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+      nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+      nginx.ingress.kubernetes.io/proxy-buffering: "off"
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+    hosts:
+      - host: komputer-api.tools.tipalti-dev.com
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: komputer-api-tls
+        hosts:
+          - komputer-api.tools.tipalti-dev.com
+  oauth:
+    # Required for OAuth-based connectors (e.g. Google Drive, Zendesk)
+    callbackUrl: "https://komputer-api.tools.tipalti-dev.com/api/v1/oauth/callback"
+
+# ── UI ─────────────────────────────────────────────────────────────────────────
+ui:
+  enabled: true
+  image:
+    repository: ghcr.io/komputer-ai/komputer-ui
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicas: 1
+  # Must point to the public API URL — this is loaded in the browser, not in-cluster
+  apiUrl: "https://komputer-api.tools.tipalti-dev.com"
+  service:
+    type: ClusterIP
+    port: 3000
+  resources:
+    limits:
+      cpu: 200m
+      memory: 128Mi
+    requests:
+      cpu: 10m
+      memory: 64Mi
+  ingress:
+    enabled: true
+    className: nginx
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+    hosts:
+      - host: komputer.tools.tipalti-dev.com
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: komputer-ui-tls
+        hosts:
+          - komputer.tools.tipalti-dev.com
+
+# ── Agent pods ─────────────────────────────────────────────────────────────────
+agent:
+  image:
+    repository: ghcr.io/komputer-ai/komputer-agent
+    tag: latest
+    pullPolicy: IfNotPresent
+  defaultModel: claude-sonnet-4-6
+  serviceAccount:
+    # Gives agent pods a ServiceAccount so they can use kubectl inside tasks
+    create: true
+    # Set clusterWide: true if agents need to kubectl across multiple namespaces
+    clusterWide: false
+    rules:
+      - apiGroups: [""]
+        resources: ["pods", "pods/log", "services", "configmaps", "namespaces", "events"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["apps"]
+        resources: ["deployments", "replicasets", "statefulsets", "daemonsets"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["batch"]
+        resources: ["jobs", "cronjobs"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["networking.k8s.io"]
+        resources: ["ingresses"]
+        verbs: ["get", "list", "watch"]
+
+# ── Redis (built-in single-node) ───────────────────────────────────────────────
+# For production swap to ElastiCache:
+#   redis:
+#     enabled: false
+#   externalRedis:
+#     address: "YOUR_ELASTICACHE_ENDPOINT:6379"
+#     passwordSecret:
+#       name: elasticache-auth
+#       key: password
+redis:
+  enabled: true
+  image: redis:7-alpine
+  resources:
+    limits:
+      cpu: 250m
+      memory: 128Mi
+
+redis-ha:
+  enabled: false
+
+externalRedis:
+  address: ""
+  passwordSecret:
+    name: ""
+    key: password
+
+# ── KomputerConfig ─────────────────────────────────────────────────────────────
+config:
+  defaultAgentNamespace: "default"
+  apiURL: ""   # auto-generated from release name — leave empty
+  redis:
+    streamPrefix: komputer-events
+    db: 0
+
+# ── Default skills ─────────────────────────────────────────────────────────────
+defaultSkills:
+  enabled: true
+
+# ── Monitoring ─────────────────────────────────────────────────────────────────
+# Enable serviceMonitor fields if you have kube-prometheus-stack installed
+metrics:
+  perAgentLabels: false
+  api:
+    serviceMonitor:
+      enabled: false
+      interval: 30s
+      labels: {}
+  agentMetrics:
+    serviceMonitor:
+      enabled: false
+      interval: 30s
+      labels: {}
+  operator:
+    serviceMonitor:
+      enabled: false
+      interval: 30s
+      labels: {}
+    bindAddress: ":8082"
+  agent:
+    remoteWrite:
+      enabled: false
+      url: ""
+      intervalSeconds: 15
+      bearerTokenSecret: ""
+
+# ── Default agent pod resources ────────────────────────────────────────────────
+clusterTemplate:
+  storageSize: 10Gi
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: "2"
+      memory: 2Gi

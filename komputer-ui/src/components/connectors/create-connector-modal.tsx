@@ -17,7 +17,6 @@ import { Label } from "@/components/kit/label";
 import { NamespaceSelector } from "@/components/shared/namespace-selector";
 import { createConnector, createSecretResource, getOAuthAuthorizeUrl } from "@/lib/api";
 import { useConnectorTemplates } from "@/hooks/use-connector-templates";
-import { ConnectorLogo } from "@/components/connectors/connector-logo";
 import type { ConnectorTemplate } from "@/lib/types";
 import { ArrowLeft, Copy, Check, Plug } from "lucide-react";
 
@@ -290,7 +289,7 @@ export function CreateConnectorModal({ open, onOpenChange, onCreated, initialTem
                     <div className="flex items-center justify-center w-12 h-12 rounded-xl transition-transform duration-200 group-hover:scale-110">
                       {tpl.service === "custom"
                         ? <Plug className="w-7 h-7 text-[var(--color-text-secondary)]" />
-                        : <ConnectorLogo src={tpl.logoUrl} alt={tpl.displayName} className="w-7 h-7" />
+                        : <img src={tpl.logoUrl} alt={tpl.displayName} className="w-7 h-7" />
                       }
                     </div>
                     <div>
@@ -323,7 +322,7 @@ export function CreateConnectorModal({ open, onOpenChange, onCreated, initialTem
                     </button>
                     {selectedTemplate && (isCustom
                       ? <Plug className="w-5 h-5 text-[var(--color-text-secondary)]" />
-                      : <ConnectorLogo src={selectedTemplate.logoUrl} alt={selectedTemplate.displayName} className="w-6 h-6" />
+                      : <img src={selectedTemplate.logoUrl} alt={selectedTemplate.displayName} className="w-6 h-6" />
                     )}
                     {isCustom ? "Custom Connector" : `Connect ${selectedTemplate?.displayName}`}
                   </DialogTitle>
@@ -352,7 +351,7 @@ export function CreateConnectorModal({ open, onOpenChange, onCreated, initialTem
                             animate={{ opacity: 1, x: 0 }}
                             transition={{ duration: 0.2, delay: 0.15 + i * 0.06 }}
                           >
-                            <span className="flex items-center justify-center w-6 h-6 rounded-full text-[11px] font-semibold shrink-0 mt-0.5 bg-[var(--color-surface-hover)] text-[var(--color-text)] border border-[var(--color-border)]">
+                            <span className="flex items-center justify-center w-6 h-6 rounded-full text-[11px] font-semibold shrink-0 mt-0.5" style={{ backgroundColor: `${selectedTemplate.color}20`, color: selectedTemplate.color }}>
                               {i + 1}
                             </span>
                             <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed pt-0.5">{linkify(guideStep)}</p>

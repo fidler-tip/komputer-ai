@@ -1,1 +1,0 @@
-../../../../docs/concepts/namespaces.md

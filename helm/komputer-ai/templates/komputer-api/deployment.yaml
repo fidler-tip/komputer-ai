@@ -19,6 +19,10 @@ spec:
         {{- include "komputer.labels" . | nindent 8 }}
         app.kubernetes.io/component: api
     spec:
+      {{- with .Values.api.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       serviceAccountName: {{ .Release.Name }}-api
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:

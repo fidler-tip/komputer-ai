@@ -7,7 +7,6 @@ Deploys the komputer.ai platform — distributed Claude AI agents on Kubernetes.
 - Kubernetes 1.24+
 - Helm 3.x
 - An [Anthropic API key](https://console.anthropic.com/)
-- [cert-manager](https://cert-manager.io/docs/installation/) (recommended) — required when `webhooks.enabled=true` (default), which validates `KomputerSquad` resources. See [Squad admission webhook](#squad-admission-webhook) below to opt out.
 
 ## Installation
 
@@ -24,7 +23,7 @@ kubectl create secret generic anthropic-api-key \
 
 ```bash
 helm install komputer-ai oci://ghcr.io/komputer-ai/charts/komputer-ai \
-  --set anthropicKeySecret.name=anthropic-api-key \
+  --set anthropicApiKeySecret.name=anthropic-api-key \
   --namespace komputer-ai
 ```
 
@@ -83,9 +82,8 @@ templates/
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `anthropicKeySecret.name` | **(Required)** Name of the K8s Secret containing your Anthropic API key | `""` |
-| `anthropicKeySecret.key` | Key within the secret | `api-key` |
-| `anthropicKeySecret.namespace` | Namespace of the secret. Defaults to the release namespace when empty. The operator mirrors it into every agent namespace. | `""` |
+| `anthropicApiKeySecret.name` | **(Required)** Name of the K8s Secret containing your Anthropic API key | `""` |
+| `anthropicApiKeySecret.key` | Key within the secret | `api-key` |
 | `operator.replicas` | Operator replica count | `1` |
 | `operator.image.repository` | Operator image | `ghcr.io/komputer-ai/komputer-operator` |
 | `operator.image.tag` | Operator image tag | `latest` |
@@ -125,30 +123,12 @@ See [`values.yaml`](values.yaml) for all options.
 
 ```bash
 helm install komputer-ai oci://ghcr.io/komputer-ai/charts/komputer-ai \
-  --set anthropicKeySecret.name=anthropic-api-key \
+  --set anthropicApiKeySecret.name=anthropic-api-key \
   --set redis.enabled=false \
   --set externalRedis.address=redis.prod:6379 \
   --set externalRedis.passwordSecret.name=redis-secret \
   --namespace komputer-ai
 ```
-
-### Squad admission webhook
-
-The chart enables a `ValidatingWebhookConfiguration` for `KomputerSquad` by default (`webhooks.enabled: true`). It enforces that an agent can belong to **at most one squad** at a time.
-
-**Default (recommended):** keep enabled. Requires [cert-manager](https://cert-manager.io/) — the chart automatically provisions a self-signed `Issuer` + `Certificate` and injects the CA bundle into the webhook configuration.
-
-**Without cert-manager:**
-
-```yaml
-# values-no-webhook.yaml
-webhooks:
-  enabled: false
-```
-
-When disabled, two squads can claim the same agent. The squad controller will race over `Phase=Squad` and Pod ownership, causing the agent to flip between Pods and neither squad to stabilize. Only disable if cert-manager is genuinely unavailable.
-
-See [docs/concepts/squads/](../../docs/concepts/squads/) for the full squad feature guide.
 
 ### Ingress
 
@@ -196,7 +176,7 @@ ui:
 
 ```bash
 helm install komputer-ai oci://ghcr.io/komputer-ai/charts/komputer-ai \
-  --set anthropicKeySecret.name=anthropic-api-key \
+  --set anthropicApiKeySecret.name=anthropic-api-key \
   -f values-ingress.yaml \
   --namespace komputer-ai
 ```
@@ -215,7 +195,7 @@ kubectl create secret docker-registry ghcr-pull-secret \
   -n komputer-ai
 
 helm install komputer-ai oci://ghcr.io/komputer-ai/charts/komputer-ai \
-  --set anthropicKeySecret.name=anthropic-api-key \
+  --set anthropicApiKeySecret.name=anthropic-api-key \
   --set imagePullSecrets[0].name=ghcr-pull-secret \
   --namespace komputer-ai
 ```
@@ -246,7 +226,7 @@ agent:
 
 ```bash
 helm install komputer-ai oci://ghcr.io/komputer-ai/charts/komputer-ai \
-  --set anthropicKeySecret.name=anthropic-api-key \
+  --set anthropicApiKeySecret.name=anthropic-api-key \
   -f values-with-kubectl.yaml \
   --namespace komputer-ai
 ```

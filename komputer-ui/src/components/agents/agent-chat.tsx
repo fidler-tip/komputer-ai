@@ -256,13 +256,10 @@ function TokenBadge({ usage }: { usage?: TokenUsage }) {
 function ContextBar({ inputTokens, contextWindow }: { inputTokens?: number; contextWindow: number }) {
   if (inputTokens == null || inputTokens === 0) return null;
   const pct = Math.min((inputTokens / contextWindow) * 100, 100);
-  // Hold the bar to the dark-theme palette in both modes — the brand blue
-  // here doubles as a fill on the muted track and stays legible without
-  // re-tuning per theme.
   const color =
-    pct >= 90 ? "#F87171" :
-    pct >= 70 ? "#FBBF24" :
-    "#3f85d9";
+    pct >= 90 ? "var(--color-status-error)" :
+    pct >= 70 ? "var(--color-status-pending)" :
+    "var(--color-brand-blue)";
   return (
     <div className="group relative h-[12px] cursor-default">
       {/* Bar sits 8px above the border edge */}
@@ -273,10 +270,10 @@ function ContextBar({ inputTokens, contextWindow }: { inputTokens?: number; cont
         />
       </div>
       <div className="pointer-events-none absolute bottom-full left-1/2 mb-4 -translate-x-1/2 z-20 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-[11px] text-[var(--color-text-secondary)] opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100">
-        <span className="text-[var(--color-text)]">Context window</span>
+        <span className="text-white">Context window</span>
         {" · "}
         <span className="font-mono tabular-nums" style={{ color }}>{formatTokenCount(inputTokens)}</span>
-        <span className="text-[var(--color-text)]"> / {formatTokenCount(contextWindow)} tokens</span>
+        <span className="text-white"> / {formatTokenCount(contextWindow)} tokens</span>
       </div>
     </div>
   );
@@ -309,7 +306,7 @@ function UserBubble({ text, timestamp }: { text: string; timestamp: string }) {
         <div className="absolute -left-8 top-1 opacity-0 group-hover/msg:opacity-100 transition-opacity duration-200">
           <CopyButton text={text} />
         </div>
-        <div className="prose-chat text-sm text-[var(--color-text)] break-words">
+        <div className="prose-chat text-sm text-[var(--color-text)] break-all">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
         </div>
         <p className="mt-1 text-right text-[10px] text-[var(--color-text-secondary)]">
@@ -320,10 +317,10 @@ function UserBubble({ text, timestamp }: { text: string; timestamp: string }) {
   );
 }
 
-// Replace /workspace/files/ paths in agent text with clickable download links.
+// Replace /files/ paths in agent text with clickable download links.
 function linkifyFiles(text: string, agentName: string, namespace: string): string {
   return text.replace(
-    /(?:`)?\/workspace\/files\/([\w.\-\/]+)(?:`)?/g,
+    /(?:`)?\/files\/([\w.\-\/]+)(?:`)?/g,
     (_, filePath) => `[📥 ${filePath}](${getConfig().apiUrl}/api/v1/agents/${agentName}/download/${filePath}?namespace=${namespace})`
   );
 }
@@ -501,7 +498,7 @@ function ToolCard({
                       <p className="mb-1 text-[10px] font-medium uppercase text-[var(--color-text-secondary)]">
                         Input
                       </p>
-                      <pre className="whitespace-pre-wrap break-words rounded bg-[var(--color-bg)] p-2 font-mono text-xs text-[var(--color-text)]" style={{ overflowWrap: "anywhere" }}>
+                      <pre className="overflow-x-auto rounded bg-[var(--color-bg)] p-2 font-mono text-xs text-[var(--color-text)]">
                         {typeof input === "string"
                           ? input
                           : JSON.stringify(input, null, 2)}
@@ -513,7 +510,7 @@ function ToolCard({
                       <p className="mb-1 text-[10px] font-medium uppercase text-[var(--color-text-secondary)]">
                         Output
                       </p>
-                      <pre className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words rounded bg-[var(--color-bg)] p-2 font-mono text-xs text-[var(--color-text)]" style={{ overflowWrap: "anywhere" }}>
+                      <pre className="max-h-60 overflow-auto rounded bg-[var(--color-bg)] p-2 font-mono text-xs text-[var(--color-text)]">
                         {typeof output === "string"
                           ? output
                           : JSON.stringify(output, null, 2)}
@@ -1166,7 +1163,7 @@ export function AgentChat({
     <div className="flex h-full flex-1 min-w-0 flex-col">
       {/* Messages area */}
       <div className="relative flex-1 overflow-hidden">
-      <div ref={scrollContainerRef} className="h-full overflow-x-hidden overflow-y-auto px-4 pt-4 pb-4">
+      <div ref={scrollContainerRef} className="h-full overflow-y-auto px-4 pt-4 pb-4">
         {messages.length === 0 && !showThinking ? (
           <div className="flex h-full items-center justify-center text-sm text-[var(--color-text-secondary)]">
             {agentStatus === "Sleeping"
@@ -1174,7 +1171,7 @@ export function AgentChat({
               : "No messages yet. Waiting for events..."}
           </div>
         ) : (
-          <div data-messages className="flex flex-col gap-3 min-w-0">
+          <div data-messages className="flex flex-col gap-3">
             {/* Sentinel for infinite scroll */}
             <div ref={sentinelRef} className="h-1 shrink-0" />
             {loadingOlder && (
@@ -1276,7 +1273,7 @@ export function AgentChat({
             type="button"
             onClick={handleSend}
             disabled={!input.trim()}
-            className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#3f85d9] text-white transition-opacity hover:opacity-80 disabled:opacity-30 disabled:cursor-not-allowed"
+            className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-brand-blue)] text-white transition-opacity hover:opacity-80 disabled:opacity-30 disabled:cursor-not-allowed"
           >
             <ArrowUp className="size-4" />
           </button>

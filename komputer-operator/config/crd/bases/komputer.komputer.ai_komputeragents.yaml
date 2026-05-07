@@ -72,15 +72,6 @@ spec:
                 description: InternalSystemPrompt is the built-in system prompt set
                   by the API (role prompt + memories).
                 type: string
-              labels:
-                additionalProperties:
-                  type: string
-                description: |-
-                  Labels are user-defined key=value labels attached to this agent and
-                  propagated to all child resources (Pod, PVC, ConfigMap, Service).
-                  Keys starting with "komputer.ai/" are reserved for system labels and
-                  should not be set directly through the API.
-                type: object
               lifecycle:
                 description: |-
                   Lifecycle controls what happens after task completion.
@@ -8158,68 +8149,6 @@ spec:
                 description: CompletionTime is when the agent finished.
                 format: date-time
                 type: string
-              conditions:
-                description: |-
-                  Conditions holds the latest observations about the agent's state.
-                  Owned by the operator.
-                items:
-                  description: Condition contains details for one aspect of the current
-                    state of this API Resource.
-                  properties:
-                    lastTransitionTime:
-                      description: |-
-                        lastTransitionTime is the last time the condition transitioned from one status to another.
-                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
-                      format: date-time
-                      type: string
-                    message:
-                      description: |-
-                        message is a human readable message indicating details about the transition.
-                        This may be an empty string.
-                      maxLength: 32768
-                      type: string
-                    observedGeneration:
-                      description: |-
-                        observedGeneration represents the .metadata.generation that the condition was set based upon.
-                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
-                        with respect to the current state of the instance.
-                      format: int64
-                      minimum: 0
-                      type: integer
-                    reason:
-                      description: |-
-                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
-                        Producers of specific condition types may define expected values and meanings for this field,
-                        and whether the values are considered a guaranteed API.
-                        The value should be a CamelCase string.
-                        This field may not be empty.
-                      maxLength: 1024
-                      minLength: 1
-                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
-                      type: string
-                    status:
-                      description: status of the condition, one of True, False, Unknown.
-                      enum:
-                      - "True"
-                      - "False"
-                      - Unknown
-                      type: string
-                    type:
-                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
-                      maxLength: 316
-                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
-                      type: string
-                  required:
-                  - lastTransitionTime
-                  - message
-                  - reason
-                  - status
-                  - type
-                  type: object
-                type: array
-                x-kubernetes-list-map-keys:
-                - type
-                x-kubernetes-list-type: map
               lastTaskCostUSD:
                 description: LastTaskCostUSD is the cost of the most recent task in
                   USD.
@@ -8244,14 +8173,6 @@ spec:
               podName:
                 description: PodName is the name of the agent pod.
                 type: string
-              port:
-                description: |-
-                  Port is the agent's HTTP server port inside its container. Defaults to 8000
-                  for solo agents. For squad members, the squad controller assigns 8000 + index
-                  so multiple members can co-exist in the same pod's network namespace.
-                  Owned by the controller that owns the pod (agent for solo, squad for squad members).
-                format: int32
-                type: integer
               pvcName:
                 description: PvcName is the name of the agent PVC.
                 type: string
@@ -8272,13 +8193,6 @@ spec:
                   SessionID is the Claude session ID for conversation continuity.
                   Set by the API worker when a task completes, read by the agent on startup.
                 type: string
-              squad:
-                description: |-
-                  Squad indicates the agent is managed by a KomputerSquad. When true, the squad
-                  controller owns the agent's pod lifecycle; the agent controller skips reconciliation.
-                  Phase, PodName, etc. continue to reflect the real pod state (set by the squad controller).
-                  Owned by squad controller.
-                type: boolean
               startTime:
                 description: StartTime is when the agent was started.
                 format: date-time

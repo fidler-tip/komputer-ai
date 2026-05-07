@@ -1,1 +1,0 @@
-../../../../../docs/observability/monitoring/index.md

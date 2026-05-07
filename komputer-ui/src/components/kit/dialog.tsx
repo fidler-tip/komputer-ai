@@ -35,11 +35,7 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center"
-          style={{ paddingLeft: "var(--sidebar-width, 0px)" }}
-          onClick={() => onOpenChange(false)}
-        >
+        <div className="fixed inset-0 z-50 flex items-center justify-center" onClick={() => onOpenChange(false)}>
           {/* Backdrop */}
           <motion.div
             className="absolute inset-0 bg-[rgba(10,5,20,0.65)] backdrop-blur-md"
@@ -48,14 +44,9 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
           />
-          {/*
-            Panel — fills the available width up to 80rem; the inner
-            DialogContent applies its own max-w-* to cap the visible card.
-            Centering happens in the parent flex frame which already accounts
-            for sidebar offset via --sidebar-width.
-          */}
+          {/* Panel */}
           <motion.div
-            className="relative z-10 w-full max-w-[min(100%,80rem)] mx-4 flex flex-col items-center"
+            className="relative z-10 w-full max-w-[min(100%,64rem)] mx-4 flex flex-col items-stretch"
             initial={{ opacity: 0, scale: 0.95, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 10 }}
@@ -84,10 +75,6 @@ export function DialogContent({
         "shadow-[0_8px_32px_rgba(0,0,0,0.4),0_2px_8px_rgba(0,0,0,0.2),inset_0_1px_0_var(--color-border-light)]",
         "w-full flex flex-col",
         "p-6 text-[var(--color-text)]",
-        // Cap the visible card width per-instance via the className override.
-        // Default cap matches the previous 64rem panel cap so existing dialogs
-        // without an explicit max-w-* in className don't suddenly fill 80rem.
-        "max-w-[64rem]",
         className,
       )}
       {...props}

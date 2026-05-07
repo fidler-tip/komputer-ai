@@ -21,14 +21,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// Condition type constants for KomputerAgentStatus.Conditions.
-const (
-	// ConditionSecretsMirrored indicates whether the operator has successfully
-	// mirrored all required source secrets into the agent's namespace.
-	// Owned by the operator.
-	ConditionSecretsMirrored = "SecretsMirrored"
-)
-
 // KomputerAgentPhase represents the lifecycle phase of a KomputerAgent.
 type KomputerAgentPhase string
 
@@ -128,12 +120,6 @@ type KomputerAgentSpec struct {
 	// Existing PVCs are expanded in place when the storage class supports it.
 	// +optional
 	Storage *StorageSpec `json:"storage,omitempty"`
-	// Labels are user-defined key=value labels attached to this agent and
-	// propagated to all child resources (Pod, PVC, ConfigMap, Service).
-	// Keys starting with "komputer.ai/" are reserved for system labels and
-	// should not be set directly through the API.
-	// +optional
-	Labels map[string]string `json:"labels,omitempty"`
 }
 
 // KomputerAgentStatus defines the observed state of KomputerAgent.
@@ -186,24 +172,6 @@ type KomputerAgentStatus struct {
 	// Owned by operator.
 	// +optional
 	QueueReason string `json:"queueReason,omitempty"`
-	// Squad indicates the agent is managed by a KomputerSquad. When true, the squad
-	// controller owns the agent's pod lifecycle; the agent controller skips reconciliation.
-	// Phase, PodName, etc. continue to reflect the real pod state (set by the squad controller).
-	// Owned by squad controller.
-	// +optional
-	Squad bool `json:"squad,omitempty"`
-	// Port is the agent's HTTP server port inside its container. Defaults to 8000
-	// for solo agents. For squad members, the squad controller assigns 8000 + index
-	// so multiple members can co-exist in the same pod's network namespace.
-	// Owned by the controller that owns the pod (agent for solo, squad for squad members).
-	// +optional
-	Port int32 `json:"port,omitempty"`
-	// Conditions holds the latest observations about the agent's state.
-	// Owned by the operator.
-	// +optional
-	// +listType=map
-	// +listMapKey=type
-	Conditions []metav1.Condition `json:"conditions,omitempty"`
 }
 
 // +kubebuilder:object:root=true

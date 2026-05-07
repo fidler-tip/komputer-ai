@@ -7,7 +7,7 @@
 Name | Type
 ------------ | -------------
 `containerName` | string
-`divisor` | string
+`divisor` | [ResourceQuantity](ResourceQuantity.md)
 `resource` | string
 
 ## Example

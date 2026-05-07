@@ -1,1 +1,0 @@
-../../../../docs/integration/rest-api.md

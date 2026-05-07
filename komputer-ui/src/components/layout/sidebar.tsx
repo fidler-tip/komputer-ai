@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { ThemeToggle } from "./theme-toggle";
 import {
   LayoutDashboard,
   Bot,
@@ -20,44 +19,23 @@ import {
   Settings,
   PanelLeftClose,
   PanelLeftOpen,
-  Users,
 } from "lucide-react";
 import { TooltipProvider } from "@/components/kit/tooltip";
 
-type NavItemDef = { label: string; icon: typeof LayoutDashboard; href: string };
-type NavSection = { title: string | null; items: NavItemDef[] };
-
-const navSections: NavSection[] = [
-  {
-    title: null,
-    items: [{ label: "Dashboard", icon: LayoutDashboard, href: "/" }],
-  },
-  {
-    title: "Core",
-    items: [
-      { label: "Agents", icon: Bot, href: "/agents" },
-      { label: "Memories", icon: Brain, href: "/memories" },
-      { label: "Skills", icon: Wand2, href: "/skills" },
-      { label: "Secrets", icon: KeyRound, href: "/secrets" },
-      { label: "Connectors", icon: Plug, href: "/connectors" },
-    ],
-  },
-  {
-    title: "Orchestration",
-    items: [
-      { label: "Offices", icon: Building2, href: "/offices" },
-      { label: "Squads", icon: Users, href: "/squads" },
-      { label: "Schedules", icon: Clock, href: "/schedules" },
-      { label: "Topology", icon: Network, href: "/topology" },
-    ],
-  },
-  {
-    title: "System",
-    items: [{ label: "Cost", icon: DollarSign, href: "/costs" }],
-  },
+const navItems = [
+  { label: "Dashboard", icon: LayoutDashboard, href: "/" },
+  { label: "Agents", icon: Bot, href: "/agents" },
+  { label: "Memories", icon: Brain, href: "/memories" },
+  { label: "Skills", icon: Wand2, href: "/skills" },
+  { label: "Secrets", icon: KeyRound, href: "/secrets" },
+  { label: "Connectors", icon: Plug, href: "/connectors" },
+  { label: "Offices", icon: Building2, href: "/offices" },
+  { label: "Schedules", icon: Clock, href: "/schedules" },
+  { label: "Topology", icon: Network, href: "/topology" },
+  { label: "Cost", icon: DollarSign, href: "/costs" },
 ];
 
-const bottomItems: NavItemDef[] = [
+const bottomItems: typeof navItems = [
   // { label: "Settings", icon: Settings, href: "/settings" },
 ];
 
@@ -66,7 +44,7 @@ function NavItem({
   isActive,
   collapsed,
 }: {
-  item: NavItemDef;
+  item: (typeof navItems)[0];
   isActive: boolean;
   collapsed: boolean;
 }) {
@@ -170,14 +148,6 @@ export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
 
-  // Publish the sidebar width as a CSS variable on <html> so portaled
-  // overlays (dialogs) can offset their centering frame and visually align
-  // with the content area instead of the full viewport.
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    document.documentElement.style.setProperty("--sidebar-width", collapsed ? "56px" : "210px");
-  }, [collapsed]);
-
   return (
     <TooltipProvider>
       <motion.aside
@@ -216,43 +186,24 @@ export function Sidebar() {
           </div>
         )}
 
-        {/* Main nav — grouped into Core / Orchestration / System sections.
-            Section headers hide when the sidebar is collapsed (icons only). */}
+        {/* Main nav */}
         <nav className="flex-1 flex flex-col gap-0.5 px-2 py-3 overflow-y-auto">
-          {navSections.map((section, sectionIdx) => (
-            <div key={section.title ?? `__top-${sectionIdx}`} className="flex flex-col gap-0.5">
-              {section.title && !collapsed && (
-                <>
-                  {sectionIdx > 0 && (
-                    <div className="mx-3 mt-2 border-t border-[var(--color-border)]/50" />
-                  )}
-                  <div className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
-                    {section.title}
-                  </div>
-                </>
-              )}
-              {section.title && collapsed && sectionIdx > 0 && (
-                <div className="my-2 mx-3 border-t border-[var(--color-border)]/50" />
-              )}
-              {section.items.map((item) => (
-                <NavItem
-                  key={item.href}
-                  item={item}
-                  isActive={
-                    item.href === "/"
-                      ? pathname === "/"
-                      : pathname.startsWith(item.href)
-                  }
-                  collapsed={collapsed}
-                />
-              ))}
-            </div>
+          {navItems.map((item) => (
+            <NavItem
+              key={item.href}
+              item={item}
+              isActive={
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname.startsWith(item.href)
+              }
+              collapsed={collapsed}
+            />
           ))}
         </nav>
 
-        {/* Bottom: theme toggle + settings + expand button (when collapsed) */}
+        {/* Bottom: settings + expand button (when collapsed) */}
         <div className="border-t border-[var(--color-border)] px-2 py-2 flex flex-col gap-0.5">
-          <ThemeToggle collapsed={collapsed} />
           {bottomItems.map((item) => (
             <NavItem
               key={item.href}

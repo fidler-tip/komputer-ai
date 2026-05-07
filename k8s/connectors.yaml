@@ -1,0 +1,127 @@
+# KomputerConnector resources — one per integration
+# Apply after Helm install:
+#   kubectl apply -f k8s/connectors.yaml -n default
+#
+# All connectors read from a single K8s secret: api-keys
+# Synced from AWS Secrets Manager: tools/komputer-ai/api-keys (cluster/namespace/secretname)
+#
+# ⚠ The secret must exist in BOTH namespaces:
+#   - `komputer-ai` → used by the Helm chart (Anthropic key injected into agent pods)
+#   - `default`     → used by connectors (API looks up secrets in the connector's namespace)
+# If using External Secrets Operator, create an ExternalSecret in each namespace.
+
+---
+# ── Slack ──────────────────────────────────────────────────────────────────────
+# Token: slack-token (xoxp-... User OAuth Token)
+# Get it from: https://api.slack.com/apps → Your App → OAuth & Permissions → User OAuth Token
+# Required scopes: channels:read, channels:history, chat:write, users:read, search:read
+apiVersion: komputer.ai/v1alpha1
+kind: KomputerConnector
+metadata:
+  name: slack
+  namespace: default
+spec:
+  type: remote
+  service: slack
+  displayName: Slack
+  url: https://mcp.slack.com/mcp
+  authType: token
+  authSecretKeyRef:
+    name: api-keys
+    key: slack-token
+
+---
+# ── Gmail ──────────────────────────────────────────────────────────────────────
+# Token: gmail-token (ya29.... Google OAuth Access Token)
+# ⚠ Expires in 1 hour — rotate via OAuth Playground or set up a service account for long-lived access
+# Quick token: https://developers.google.com/oauthplayground → Gmail API v1 scopes
+apiVersion: komputer.ai/v1alpha1
+kind: KomputerConnector
+metadata:
+  name: gmail
+  namespace: default
+spec:
+  type: remote
+  service: gmail
+  displayName: Gmail
+  url: https://gmailmcp.googleapis.com/mcp/v1
+  authType: token
+  authSecretKeyRef:
+    name: api-keys
+    key: gmail-token
+
+---
+# ── Google Calendar ────────────────────────────────────────────────────────────
+# Token: google-calendar-token (ya29.... Google OAuth Access Token)
+# Quick token: https://developers.google.com/oauthplayground → Calendar API v3 scope
+apiVersion: komputer.ai/v1alpha1
+kind: KomputerConnector
+metadata:
+  name: google-calendar
+  namespace: default
+spec:
+  type: remote
+  service: google-calendar
+  displayName: Google Calendar
+  url: https://calendarmcp.googleapis.com/mcp/v1
+  authType: token
+  authSecretKeyRef:
+    name: api-keys
+    key: google-calendar-token
+
+---
+# ── Google Drive ───────────────────────────────────────────────────────────────
+# Token: google-drive-token (ya29.... Google OAuth Access Token)
+# Quick token: https://developers.google.com/oauthplayground → Drive API v3 scope
+apiVersion: komputer.ai/v1alpha1
+kind: KomputerConnector
+metadata:
+  name: google-drive
+  namespace: default
+spec:
+  type: remote
+  service: google-drive
+  displayName: Google Drive
+  url: https://drivemcp.googleapis.com/mcp/v1
+  authType: token
+  authSecretKeyRef:
+    name: api-keys
+    key: google-drive-token
+
+---
+# ── Confluence (Atlassian Cloud) ───────────────────────────────────────────────
+# Token: confluence-token (Atlassian API token — same token works for Jira too)
+# Get it from: https://id.atlassian.com/manage-profile/security/api-tokens
+apiVersion: komputer.ai/v1alpha1
+kind: KomputerConnector
+metadata:
+  name: confluence
+  namespace: default
+spec:
+  type: remote
+  service: confluence
+  displayName: Confluence
+  url: https://mcp.atlassian.com/v1/mcp
+  authType: token
+  authSecretKeyRef:
+    name: api-keys
+    key: confluence-token
+
+---
+# ── Jira (Atlassian Cloud) ─────────────────────────────────────────────────────
+# Token: jira-token (same Atlassian API token as Confluence)
+# Get it from: https://id.atlassian.com/manage-profile/security/api-tokens
+apiVersion: komputer.ai/v1alpha1
+kind: KomputerConnector
+metadata:
+  name: jira
+  namespace: default
+spec:
+  type: remote
+  service: jira
+  displayName: Jira
+  url: https://mcp.atlassian.com/v1/mcp
+  authType: token
+  authSecretKeyRef:
+    name: api-keys
+    key: jira-token

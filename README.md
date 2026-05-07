@@ -9,10 +9,6 @@
 </p>
 
 <p align="center">
-  <a href="https://komputer-ai.github.io/komputer-ai/"><strong>📖 Documentation</strong></a>
-</p>
-
-<p align="center">
   <a href="https://github.com/komputer-ai/komputer-ai/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
   <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-1.22+-00ADD8?logo=go&logoColor=white" alt="Go 1.22+" /></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white" alt="Python 3.12+" /></a>
@@ -80,33 +76,46 @@ Full SDK reference in [komputer-sdk/](komputer-sdk/).
 - **Skills and memories** — attach reusable knowledge and capabilities to agents as Kubernetes CRDs
 - **Custom system prompts** — configure agent behavior, persona, and constraints separately from task instructions
 - **Per-agent overrides** — override resources, image, or PVC size on a single agent without forking a new template; managers can also patch sub-agents at runtime via the `update_agent` tool
-- **Concurrency control** — cap how many agents per template can run at once with `maxConcurrentAgents`; excess agents are queued and admitted based on priority setting
+- **Concurrency control** — cap how many agents per template can run at once with `maxConcurrentAgents`; excess agents are queued and admitted in priority order
 - **Scheduling** — cron-based recurring tasks with timezone support and auto-cleanup
 - **Cost tracking and analysis** — real-time cost per task, context window monitoring, per-agent cost breakdown with task-level drill-down
+- **Session history resilience** — if Redis is wiped, full conversation history is recovered from the agent's session data with proper event conversion
 - **SDKs for Python, Go, and TypeScript** — create agents, send tasks, and stream results with a few lines of code
 - **CLI, UI, and API** — manage everything from the terminal, browser, or programmatically
 
 ---
 
+## Components
+
+| Component | Language | Description |
+|-----------|----------|-------------|
+| [komputer-operator](komputer-operator/) | Go | Kubernetes operator that manages agent lifecycle — creates pods, PVCs, and config for each agent |
+| [komputer-api](komputer-api/) | Go | REST + WebSocket API for creating agents, listing status, and streaming real-time events |
+| [komputer-agent](komputer-agent/) | Python | The agent runtime — runs Claude with bash/web tools in a persistent workspace |
+| [komputer-cli](komputer-cli/) | Go | Beautiful CLI for interacting with the platform |
+| [komputer-ui](komputer-ui/) | TypeScript | Web dashboard for managing agents, offices, schedules, memories, skills, connectors, and costs |
+| [komputer-sdk](komputer-sdk/) | Python, Go, TypeScript | Typed SDKs for the REST API + WebSocket streaming |
+
+
 ## Documentation
 
-> 📖 **The full documentation site is at [komputer-ai.github.io/komputer-ai](https://komputer-ai.github.io/komputer-ai/)**
-
-1. [Concepts](docs/concepts/) — Agents, templates, config, secrets, namespaces — how the system fits together
+1. [Concepts](docs/concepts.md) — Agents, templates, config, secrets, namespaces — how the system fits together
 2. [Installation](#installation) — Deploy to any Kubernetes cluster in minutes
-3. [Integration Guide](docs/integration/) — How to connect external systems via HTTP API and WebSocket events
-4. [Custom Agent Images](docs/integration/custom-agent-image.md) — Build custom agent images with your own packages and tools
-5. [Monitoring & Metrics](docs/observability/monitoring/) — Prometheus endpoints, ServiceMonitor setup, agent remote-write, sample Grafana dashboard
-6. [Examples](examples/) — 10 end-to-end examples: hello world, secrets, managers, schedules, CI/CD, Slack, and more
-7. [Architecture](#architecture) — System diagram and component interactions
-8. Komputer Components
-    - [komputer-api](komputer-api/README.md) (Go) — REST + WebSocket API for creating agents, listing status, and streaming real-time events
-    - [komputer-operator](komputer-operator/README.md) (Go) — Kubernetes operator that manages agent lifecycle — creates pods, PVCs, and config for each agent
-    - [komputer-agent](komputer-agent/README.md) (Python) — The agent runtime — runs Claude with bash/web tools in a persistent workspace
-    - [komputer-cli](komputer-cli/README.md) (Go) — Beautiful CLI for interacting with the platform
-    - [komputer-ui](komputer-ui/README.md) (TypeScript) — Web dashboard for managing agents, offices, schedules, memories, skills, connectors, and costs
-    - [komputer-sdk](komputer-sdk/README.md) (Python, Go, TypeScript) — Typed SDKs for the REST API + WebSocket streaming
-    - [Helm Chart](helm/komputer-ai/README.md) — Chart values, custom installation, external Redis
+3. [Integration Guide](docs/integration-guide.md) — How to connect external systems via HTTP API and WebSocket events
+4. [Custom Agent Images](docs/custom-agent-image.md) — Build custom agent images with your own packages and tools
+5. [Local Development](docs/local-development.md) — Build and run from source on a local cluster
+6. [Monitoring & Metrics](docs/monitoring.md) — Prometheus endpoints, ServiceMonitor setup, agent remote-write, sample Grafana dashboard
+7. [Logging](docs/logging.md) — Structured JSON logging, `LOG_LEVEL` / `LOG_FORMAT`, common fields
+8. [Examples](examples/) — 10 end-to-end examples: hello world, secrets, managers, schedules, CI/CD, Slack, and more
+9. [Architecture](#architecture) — System diagram and component interactions
+10. Komputer Components
+   1. [komputer-api](komputer-api/README.md) — REST & WebSocket API reference, Swagger UI, configuration
+   2. [komputer-operator](komputer-operator/README.md) — CRD definitions, reconciliation logic, operator development guide
+   3. [komputer-agent](komputer-agent/README.md) — Agent runtime, Claude SDK integration, manager tools, event format
+   4. [komputer-cli](komputer-cli/README.md) — CLI commands, flags, usage examples
+   5. [komputer-ui](komputer-ui/README.md) — Web dashboard, pages, configuration, development
+   6. [komputer-sdk](komputer-sdk/README.md) — Python, Go, TypeScript SDKs, generation pipeline, testing
+   7. [Helm Chart](helm/komputer-ai/README.md) — Chart values, custom installation, external Redis
 
 ## Installation
 
@@ -126,13 +135,19 @@ kubectl create secret generic anthropic-api-key \
   -n komputer-ai
 ```
 
-> Create this secret once in the install namespace. The operator mirrors it into every agent namespace automatically — you do **not** need to recreate it for each namespace where agents run, and rotations propagate across mirrors.
+> **Note:** If you deploy agents to namespaces other than `komputer-ai`, you must create the Anthropic API key secret in each of those namespaces too:
+> ```bash
+> kubectl create secret generic anthropic-api-key \
+>   --from-literal=api-key=sk-ant-... \
+>   -n <your-namespace>
+> ```
+> Agents cannot start without this secret in their namespace.
 
 ### 2. Install with Helm
 
 ```bash
 helm install komputer-ai oci://ghcr.io/komputer-ai/charts/komputer-ai \
-  --set anthropicKeySecret.name=anthropic-api-key \
+  --set anthropicApiKeySecret.name=anthropic-api-key \
   --namespace komputer-ai
 ```
 
@@ -362,7 +377,7 @@ The agent is instructed to check `SECRET_*` env vars when credentials are needed
 2. **Reconcile** — Operator detects the CR, creates a PVC (persistent workspace) and Pod
 3. **Execute** — Agent pod starts, runs Claude with the given instructions
 4. **Stream** — Agent publishes structured events to Redis (tool calls, messages, results)
-5. **Consume** — API worker reads events, updates CR status (`InProgress`/`Complete`), and dispatches via WebSocket — either broadcast to all subscribers or queue-routed via consumer groups (`?group=` query param) for distributed deployments. See the [WebSocket events](docs/integration/websocket.md#delivery-modes-broadcast-vs-consumer-group)
+5. **Consume** — API worker reads events, updates CR status (`InProgress`/`Complete`), and dispatches via WebSocket — either broadcast to all subscribers or queue-routed via consumer groups (`?group=` query param) for distributed deployments. See the [integration guide](docs/integration-guide.md#delivery-modes-broadcast-vs-consumer-group)
 6. **Persist** — Agent pod stays running after task completion, accepting new tasks via FastAPI
 
 ### Event Types
@@ -382,9 +397,65 @@ Events published by agents and streamed via WebSocket:
 
 ## Architecture
 
-![komputer.ai architecture](docs/assets/architecture.png)
+```
+              ┌──────────────┐  ┌──────────────┐
+              │ komputer-cli │  │ komputer-ui  │
+              └──────┬───────┘  └──────┬───────┘
+                     └────────┬────────┘
+                              │
+                    ┌─────────▼───────┐
+                    │  komputer-api   │
+                    │  (Go / Gin)     │
+                    │                 │
+                    │  REST + WS API  │───── Creates KomputerAgent CRs
+                    │  Redis worker   │◄──── Consumes agent events
+                    └─────────────────┘
+                             │
+              ┌──────────────┼──────────────┐
+              │              │              │
+    ┌─────────▼──────┐  ┌───▼────┐  ┌──────▼──────────┐
+    │ AgentTemplate  │  │ Redis  │  │ KomputerAgent   │
+    │ ClusterTemplate│  │        │  │ (manager/worker)│
+    └─────────┬──────┘  └───▲────┘  └──────┬──────────┘
+              │              │              │
+       ┌──────▼──────────────┼──────────────┘
+       │ komputer-operator   │
+       │ (Go / operator-sdk) │
+       │                     │
+       │ Reconciles CRs →    │
+       │ creates Pods + PVCs │
+       └──────────┬──────────┘
+                  │
+       ┌──────────▼──────────┐
+       │ Agent Pod           │
+       │ (Python / Claude)   │
+       │                     │
+       │ Bash + Web Search   │──── Events → Redis
+       │ PVC at /workspace   │
+       │ FastAPI on :8000    │
+       └─────────────────────┘
+```
 
-For a full breakdown of components, data flow, and tech stack, see the [architecture docs](https://komputer-ai.github.io/komputer-ai/docs/architecture).
+## Project Structure
+
+```
+komputer-ai/
+├── komputer-operator/     # K8s operator (Go, operator-sdk)
+│   ├── api/v1alpha1/      # CRD types (Config, Agent, Templates)
+│   ├── internal/          # Controller logic
+│   └── config/            # RBAC, CRDs, samples
+├── komputer-api/          # HTTP + WebSocket API (Go, Gin)
+│   ├── handler.go         # REST endpoints
+│   ├── worker.go          # Redis event consumer
+│   └── ws.go              # WebSocket hub
+├── komputer-agent/        # Agent runtime (Python)
+│   ├── agent.py           # Claude Agent SDK integration
+│   ├── server.py          # FastAPI task endpoint
+│   └── events.py          # Redis event publisher
+├── komputer-cli/          # CLI (Go, Cobra + Lipgloss)
+│   └── main.go            # All commands in one file
+└── docs/                  # Design specs and plans
+```
 
 ## License
 

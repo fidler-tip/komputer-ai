@@ -13,7 +13,7 @@ import (
 
 	komputerv1alpha1 "github.com/komputer-ai/komputer-operator/api/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
@@ -25,28 +25,6 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
-
-// EnsureNamespaceExists creates the namespace if missing. The apiserver
-// rejects writes to a non-existent namespace, so this must run before the
-// agent CR is created. Secret mirroring is owned by the operator — this
-// function does NOT touch secrets.
-func (k *K8sClient) EnsureNamespaceExists(ctx context.Context, ns string) error {
-	namespace := &corev1.Namespace{}
-	err := k.client.Get(ctx, types.NamespacedName{Name: ns}, namespace)
-	if err == nil {
-		return nil
-	}
-	if !apierrors.IsNotFound(err) {
-		return fmt.Errorf("get namespace %s: %w", ns, err)
-	}
-	namespace = &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{Name: ns},
-	}
-	if err := k.client.Create(ctx, namespace); err != nil && !apierrors.IsAlreadyExists(err) {
-		return fmt.Errorf("create namespace %s: %w", ns, err)
-	}
-	return nil
-}
 
 type K8sClient struct {
 	client           client.Client
@@ -76,6 +54,53 @@ func NewK8sClient(defaultNamespace string) (*K8sClient, error) {
 	}
 
 	return &K8sClient{client: c, clientset: cs, restConfig: config, defaultNamespace: defaultNamespace}, nil
+}
+
+// EnsureNamespace creates the namespace if it doesn't exist, and copies
+// the default KomputerAgentTemplate and required secrets into it.
+func (k *K8sClient) EnsureNamespace(ctx context.Context, ns string) error {
+	namespace := &corev1.Namespace{}
+	err := k.client.Get(ctx, types.NamespacedName{Name: ns}, namespace)
+	if err == nil {
+		return nil // already exists
+	}
+	if !errors.IsNotFound(err) {
+		return fmt.Errorf("failed to check namespace: %w", err)
+	}
+
+	// Create namespace
+	namespace = &corev1.Namespace{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: ns,
+			Labels: map[string]string{
+				"komputer.ai/managed": "true",
+			},
+		},
+	}
+	if err := k.client.Create(ctx, namespace); err != nil {
+		return fmt.Errorf("failed to create namespace: %w", err)
+	}
+
+	// Copy secrets referenced by agent templates (e.g., anthropic-api-key).
+	// Templates don't need copying — the operator falls back to the default namespace.
+	for _, secretName := range []string{"anthropic-api-key", "redis-secret"} {
+		srcSecret := &corev1.Secret{}
+		if err := k.client.Get(ctx, types.NamespacedName{Name: secretName, Namespace: k.defaultNamespace}, srcSecret); err == nil {
+			newSecret := &corev1.Secret{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      secretName,
+					Namespace: ns,
+				},
+				Data: srcSecret.Data,
+				Type: srcSecret.Type,
+			}
+			if createErr := k.client.Create(ctx, newSecret); createErr != nil && !errors.IsAlreadyExists(createErr) {
+				Logger.Warnw("failed to copy secret to namespace", "secret_name", secretName, "namespace", ns, "error", createErr)
+			}
+		}
+	}
+
+	return nil
 }
 
 // WakeAgent wakes a sleeping agent by patching its instructions and setting the lifecycle.
@@ -233,7 +258,7 @@ func (k *K8sClient) UpdateManagedSecret(ctx context.Context, ns, name string, da
 	return secret, nil
 }
 
-func (k *K8sClient) CreateAgent(ctx context.Context, ns, name, instructions, internalSystemPrompt, systemPrompt, model, templateRef, role string, secretNames []string, memories []string, skills []string, connectors []string, lifecycle, officeManager string, priority int32, podSpec *corev1.PodSpec, storage *komputerv1alpha1.StorageSpec, labels map[string]string) (*komputerv1alpha1.KomputerAgent, error) {
+func (k *K8sClient) CreateAgent(ctx context.Context, ns, name, instructions, internalSystemPrompt, systemPrompt, model, templateRef, role string, secretNames []string, memories []string, skills []string, connectors []string, lifecycle, officeManager string, priority int32, podSpec *corev1.PodSpec, storage *komputerv1alpha1.StorageSpec) (*komputerv1alpha1.KomputerAgent, error) {
 	if model == "" {
 		model = "claude-sonnet-4-6"
 	}
@@ -265,7 +290,6 @@ func (k *K8sClient) CreateAgent(ctx context.Context, ns, name, instructions, int
 			Priority:             priority,
 			PodSpec:              podSpec,
 			Storage:              storage,
-			Labels:               labels,
 		},
 	}
 
@@ -277,24 +301,6 @@ func (k *K8sClient) CreateAgent(ctx context.Context, ns, name, instructions, int
 		return nil, err
 	}
 	return agent, nil
-}
-
-// MergeAgentLabels merges the given labels into the agent's Spec.Labels additively.
-// Existing keys are overwritten; no keys are removed.
-func (k *K8sClient) MergeAgentLabels(ctx context.Context, ns, agentName string, labels map[string]string) error {
-	agent := &komputerv1alpha1.KomputerAgent{}
-	key := types.NamespacedName{Name: agentName, Namespace: ns}
-	if err := k.client.Get(ctx, key, agent); err != nil {
-		return fmt.Errorf("failed to get agent %s: %w", agentName, err)
-	}
-	original := agent.DeepCopy()
-	if agent.Spec.Labels == nil {
-		agent.Spec.Labels = map[string]string{}
-	}
-	for k2, v := range labels {
-		agent.Spec.Labels[k2] = v
-	}
-	return k.client.Patch(ctx, agent, client.MergeFrom(original))
 }
 
 // PatchAgentOverrides patches the podSpec and/or storage overrides on a KomputerAgent CR.
@@ -361,14 +367,11 @@ func (k *K8sClient) GetAgent(ctx context.Context, ns, name string) (*komputerv1a
 	return agent, nil
 }
 
-func (k *K8sClient) ListAgents(ctx context.Context, ns string, labelFilter map[string]string) ([]komputerv1alpha1.KomputerAgent, error) {
+func (k *K8sClient) ListAgents(ctx context.Context, ns string) ([]komputerv1alpha1.KomputerAgent, error) {
 	list := &komputerv1alpha1.KomputerAgentList{}
 	var opts []client.ListOption
 	if ns != "" {
 		opts = append(opts, client.InNamespace(ns))
-	}
-	if len(labelFilter) > 0 {
-		opts = append(opts, client.MatchingLabels(labelFilter))
 	}
 	if err := k.client.List(ctx, list, opts...); err != nil {
 		return nil, err
@@ -431,36 +434,18 @@ func (k *K8sClient) DeleteAgent(ctx context.Context, ns, name string) error {
 	return k.client.Delete(ctx, agent)
 }
 
-// agentHTTPBase returns the base URL for an agent's HTTP endpoint via the
-// per-agent K8s Service. Works for both solo and squad-member agents — the
-// Service routes to the right container port (named "http") inside the pod.
-func agentHTTPBase(ns, agentName string) string {
-	return fmt.Sprintf("http://%s-agent-svc.%s:8000", agentName, ns)
-}
-
-// execInPodCurl curls localhost on the agent container. Each squad member
-// container is named after its agent, so passing agentName as containerName
-// targets the right one. For solo pods, container name == agent name too.
-// The container reads AGENT_PORT itself so the URL works in both modes.
-func (k *K8sClient) execInPodCurl(ctx context.Context, ns, podName, agentName, method, path, body string) ([]byte, error) {
-	// Pass the body via stdin (-d @-) to avoid shell-quoting hazards from arbitrary user content.
-	args := []string{"sh", "-c", fmt.Sprintf("curl -s -X %s -H 'Content-Type: application/json' --data-binary @- http://localhost:${AGENT_PORT:-8000}%s", method, path)}
-	return k.execInContainerWithStdin(ctx, ns, podName, agentName, body, args...)
-}
-
 // CancelAgentTask sends a cancel request to the agent's FastAPI endpoint.
-func (k *K8sClient) CancelAgentTask(ctx context.Context, ns, podName, agentName string) error {
-	err := k.postToAgent(ctx, ns, agentName, "/cancel", "")
+func (k *K8sClient) CancelAgentTask(ctx context.Context, ns, podName, podIP string) error {
+	err := k.postToAgent(ctx, podIP, "/cancel", "")
 	if err != nil {
-		// Fallback: kubectl exec curl inside the pod (uses $AGENT_PORT to pick the right port).
-		_, execErr := k.execInPodCurl(ctx, ns, podName, agentName, "POST", "/cancel", "")
-		return execErr
+		// Fallback: kubectl exec curl inside the pod
+		return k.execInPod(ctx, ns, podName, "curl", "-s", "-X", "POST", "http://localhost:8000/cancel")
 	}
 	return nil
 }
 
 // ForwardTaskToAgent sends a task to an agent's FastAPI endpoint, falling back to kubectl exec.
-func (k *K8sClient) ForwardTaskToAgent(ctx context.Context, ns, podName, agentName, instructions, model, internalSystemPrompt, systemPrompt string) (int64, error) {
+func (k *K8sClient) ForwardTaskToAgent(ctx context.Context, ns, podName, podIP, instructions, model, internalSystemPrompt, systemPrompt string) (int64, error) {
 	bodyMap := map[string]string{"instructions": instructions}
 	if model != "" {
 		bodyMap["model"] = model
@@ -473,10 +458,13 @@ func (k *K8sClient) ForwardTaskToAgent(ctx context.Context, ns, podName, agentNa
 	}
 	bodyJSON, _ := json.Marshal(bodyMap)
 
-	respBody, err := k.postToAgentWithResponse(ctx, ns, agentName, "/task", string(bodyJSON))
+	respBody, err := k.postToAgentWithResponse(ctx, podIP, "/task", string(bodyJSON))
 	if err != nil {
 		// Fallback: kubectl exec curl inside the pod — capture stdout to get context_window
-		out, execErr := k.execInPodCurl(ctx, ns, podName, agentName, "POST", "/task", string(bodyJSON))
+		out, execErr := k.execInPodWithOutput(ctx, ns, podName, "curl", "-s", "-X", "POST",
+			"-H", "Content-Type: application/json",
+			"-d", string(bodyJSON),
+			"http://localhost:8000/task")
 		if execErr != nil {
 			return 0, execErr
 		}
@@ -489,13 +477,13 @@ func (k *K8sClient) ForwardTaskToAgent(ctx context.Context, ns, podName, agentNa
 	return result.ContextWindow, nil
 }
 
-// postToAgent makes an HTTP POST to an agent via its per-agent K8s Service.
-// When LOCAL=true, skips HTTP entirely to force exec fallback (no in-cluster DNS).
-func (k *K8sClient) postToAgent(ctx context.Context, ns, agentName, path, body string) error {
+// postToAgent makes a direct HTTP POST to an agent pod. Returns error if unreachable.
+// When LOCAL=true, skips HTTP entirely to force exec fallback (avoids slow pod networking).
+func (k *K8sClient) postToAgent(ctx context.Context, podIP, path, body string) error {
 	if os.Getenv("LOCAL") == "true" {
 		return fmt.Errorf("LOCAL mode: skipping direct pod HTTP")
 	}
-	url := agentHTTPBase(ns, agentName) + path
+	url := fmt.Sprintf("http://%s:8000%s", podIP, path)
 
 	timeoutCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
@@ -526,55 +514,17 @@ func (k *K8sClient) postToAgent(ctx context.Context, ns, agentName, path, body s
 	return nil
 }
 
-// execInPod runs a command inside a pod's first container.
+// execInPod runs a command inside a pod using the Kubernetes API (equivalent to kubectl exec).
 func (k *K8sClient) execInPod(ctx context.Context, ns, podName string, command ...string) error {
 	_, err := k.execInPodWithOutput(ctx, ns, podName, command...)
 	return err
 }
 
-// execInPodWithOutput runs a command inside a pod's first container and returns stdout.
-// For squad pods, prefer execInContainerWithOutput so you target the right agent.
+// execInPodWithOutput runs a command inside a pod and returns stdout.
 func (k *K8sClient) execInPodWithOutput(ctx context.Context, ns, podName string, command ...string) ([]byte, error) {
-	return k.execInContainerWithOutput(ctx, ns, podName, "", command...)
-}
-
-// execInContainerWithOutput runs a command in a specific container of a pod and returns stdout.
-// containerName is treated as a preferred name:
-//   - If the pod has a container with that exact name, exec there (correct for squad pods,
-//     where each member container is named after its agent).
-//   - Otherwise, fall back to the pod's first container (correct for solo pods, where the
-//     container is named generically e.g. "agent").
-func (k *K8sClient) execInContainerWithOutput(ctx context.Context, ns, podName, containerName string, command ...string) ([]byte, error) {
 	pod := &corev1.Pod{}
 	if err := k.client.Get(ctx, types.NamespacedName{Name: podName, Namespace: ns}, pod); err != nil {
 		return nil, fmt.Errorf("failed to get pod %s: %w", podName, err)
-	}
-	if len(pod.Spec.Containers) == 0 {
-		return nil, fmt.Errorf("pod %s has no containers", podName)
-	}
-
-	resolved := ""
-	if containerName != "" {
-		for _, c := range pod.Spec.Containers {
-			if c.Name == containerName {
-				resolved = containerName
-				break
-			}
-		}
-		// Also check ephemeral containers — squad members adopted into a running
-		// pod live there. Without this, exec falls back to pod.Spec.Containers[0]
-		// and silently runs in the wrong container, crossing tasks between agents.
-		if resolved == "" {
-			for _, c := range pod.Spec.EphemeralContainers {
-				if c.Name == containerName {
-					resolved = containerName
-					break
-				}
-			}
-		}
-	}
-	if resolved == "" {
-		resolved = pod.Spec.Containers[0].Name
 	}
 
 	execReq := k.clientset.CoreV1().RESTClient().Post().
@@ -583,7 +533,7 @@ func (k *K8sClient) execInContainerWithOutput(ctx context.Context, ns, podName, 
 		Namespace(ns).
 		SubResource("exec").
 		VersionedParams(&corev1.PodExecOptions{
-			Container: resolved,
+			Container: pod.Spec.Containers[0].Name,
 			Command:   command,
 			Stdout:    true,
 			Stderr:    true,
@@ -596,70 +546,6 @@ func (k *K8sClient) execInContainerWithOutput(ctx context.Context, ns, podName, 
 
 	var stdout, stderr bytes.Buffer
 	if err := exec.StreamWithContext(ctx, remotecommand.StreamOptions{
-		Stdout: &stdout,
-		Stderr: &stderr,
-	}); err != nil {
-		return nil, fmt.Errorf("exec failed: %w (stderr: %s)", err, stderr.String())
-	}
-
-	return stdout.Bytes(), nil
-}
-
-// execInContainerWithStdin is like execInContainerWithOutput but pipes `stdin` to the command.
-func (k *K8sClient) execInContainerWithStdin(ctx context.Context, ns, podName, containerName, stdin string, command ...string) ([]byte, error) {
-	pod := &corev1.Pod{}
-	if err := k.client.Get(ctx, types.NamespacedName{Name: podName, Namespace: ns}, pod); err != nil {
-		return nil, fmt.Errorf("failed to get pod %s: %w", podName, err)
-	}
-	if len(pod.Spec.Containers) == 0 {
-		return nil, fmt.Errorf("pod %s has no containers", podName)
-	}
-
-	resolved := ""
-	if containerName != "" {
-		for _, c := range pod.Spec.Containers {
-			if c.Name == containerName {
-				resolved = containerName
-				break
-			}
-		}
-		// Also check ephemeral containers — squad members adopted into a running
-		// pod live there. Without this, exec falls back to pod.Spec.Containers[0]
-		// and silently runs in the wrong container, crossing tasks between agents.
-		if resolved == "" {
-			for _, c := range pod.Spec.EphemeralContainers {
-				if c.Name == containerName {
-					resolved = containerName
-					break
-				}
-			}
-		}
-	}
-	if resolved == "" {
-		resolved = pod.Spec.Containers[0].Name
-	}
-
-	execReq := k.clientset.CoreV1().RESTClient().Post().
-		Resource("pods").
-		Name(podName).
-		Namespace(ns).
-		SubResource("exec").
-		VersionedParams(&corev1.PodExecOptions{
-			Container: resolved,
-			Command:   command,
-			Stdin:     true,
-			Stdout:    true,
-			Stderr:    true,
-		}, clientgoscheme.ParameterCodec)
-
-	exec, err := remotecommand.NewSPDYExecutor(k.restConfig, "POST", execReq.URL())
-	if err != nil {
-		return nil, fmt.Errorf("failed to create executor: %w", err)
-	}
-
-	var stdout, stderr bytes.Buffer
-	if err := exec.StreamWithContext(ctx, remotecommand.StreamOptions{
-		Stdin:  strings.NewReader(stdin),
 		Stdout: &stdout,
 		Stderr: &stderr,
 	}); err != nil {
@@ -698,101 +584,6 @@ func (k *K8sClient) DeleteOffice(ctx context.Context, ns, name string) error {
 		},
 	}
 	return k.client.Delete(ctx, office)
-}
-
-// --- KomputerSquad helpers ---
-
-func (k *K8sClient) GetSquad(ctx context.Context, ns, name string) (*komputerv1alpha1.KomputerSquad, error) {
-	squad := &komputerv1alpha1.KomputerSquad{}
-	err := k.client.Get(ctx, types.NamespacedName{Name: name, Namespace: ns}, squad)
-	if err != nil {
-		return nil, err
-	}
-	return squad, nil
-}
-
-func (k *K8sClient) ListSquads(ctx context.Context, ns string) ([]komputerv1alpha1.KomputerSquad, error) {
-	list := &komputerv1alpha1.KomputerSquadList{}
-	var opts []client.ListOption
-	if ns != "" {
-		opts = append(opts, client.InNamespace(ns))
-	}
-	if err := k.client.List(ctx, list, opts...); err != nil {
-		return nil, err
-	}
-	return list.Items, nil
-}
-
-func (k *K8sClient) CreateSquad(ctx context.Context, ns string, squad *komputerv1alpha1.KomputerSquad) (*komputerv1alpha1.KomputerSquad, error) {
-	if err := k.client.Create(ctx, squad); err != nil {
-		return nil, err
-	}
-	return squad, nil
-}
-
-func (k *K8sClient) UpdateSquad(ctx context.Context, squad *komputerv1alpha1.KomputerSquad) (*komputerv1alpha1.KomputerSquad, error) {
-	if err := k.client.Update(ctx, squad); err != nil {
-		return nil, err
-	}
-	return squad, nil
-}
-
-func (k *K8sClient) DeleteSquad(ctx context.Context, ns, name string) error {
-	squad := &komputerv1alpha1.KomputerSquad{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: ns,
-		},
-	}
-	return k.client.Delete(ctx, squad)
-}
-
-// DeletePod deletes a Pod by name. Used to force a squad pod recreation after
-// membership changes (the squad reconciler will rebuild it on the next loop).
-func (k *K8sClient) DeletePod(ctx context.Context, ns, podName string) error {
-	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      podName,
-			Namespace: ns,
-		},
-	}
-	return k.client.Delete(ctx, pod)
-}
-
-// FindSquadForAgent lists all squads in the namespace and returns the first one
-// that contains agentName as a ref member. Returns nil if the agent is not in any squad.
-func (k *K8sClient) FindSquadForAgent(ctx context.Context, ns, agentName string) (*komputerv1alpha1.KomputerSquad, error) {
-	squads, err := k.ListSquads(ctx, ns)
-	if err != nil {
-		return nil, err
-	}
-	for i := range squads {
-		for _, m := range squads[i].Spec.Members {
-			if m.Ref != nil && m.Ref.Name == agentName {
-				return &squads[i], nil
-			}
-		}
-	}
-	return nil, nil
-}
-
-// SteerAgent sends a steer message to a running agent pod. It looks up the pod by agent name.
-// Returns an error if the agent is not found, has no pod, or the pod is unreachable.
-func (k *K8sClient) SteerAgent(ctx context.Context, ns, agentName, message string) error {
-	agent := &komputerv1alpha1.KomputerAgent{}
-	if err := k.client.Get(ctx, types.NamespacedName{Name: agentName, Namespace: ns}, agent); err != nil {
-		return fmt.Errorf("agent not found: %w", err)
-	}
-	if agent.Status.PodName == "" {
-		return fmt.Errorf("agent %s has no running pod", agentName)
-	}
-	bodyJSON, _ := json.Marshal(map[string]string{"instructions": message})
-	_, err := k.postToAgentWithResponse(ctx, ns, agentName, "/task", string(bodyJSON))
-	if err != nil {
-		// Fallback via kubectl exec (uses $AGENT_PORT inside the container)
-		_, err = k.execInPodCurl(ctx, ns, agent.Status.PodName, agentName, "POST", "/task", string(bodyJSON))
-	}
-	return err
 }
 
 func (k *K8sClient) CreateSchedule(ctx context.Context, ns string, req *CreateScheduleRequest) (*komputerv1alpha1.KomputerSchedule, error) {
@@ -921,12 +712,12 @@ func (k *K8sClient) PatchAgentSpec(ctx context.Context, ns, agentName string, mo
 	return k.client.Patch(ctx, agent, client.MergeFrom(original))
 }
 
-// getFromAgent makes an HTTP GET to an agent via its per-agent K8s Service.
-func (k *K8sClient) getFromAgent(ctx context.Context, ns, agentName, path string) ([]byte, error) {
+// getFromAgent makes a direct HTTP GET to an agent pod and returns the response body.
+func (k *K8sClient) getFromAgent(ctx context.Context, podIP, path string) ([]byte, error) {
 	if os.Getenv("LOCAL") == "true" {
 		return nil, fmt.Errorf("LOCAL mode: skipping direct pod HTTP")
 	}
-	url := agentHTTPBase(ns, agentName) + path
+	url := fmt.Sprintf("http://%s:8000%s", podIP, path)
 
 	timeoutCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -949,13 +740,12 @@ func (k *K8sClient) getFromAgent(ctx context.Context, ns, agentName, path string
 	return respBody, nil
 }
 
-// postToAgentWithResponse makes an HTTP POST to an agent via its per-agent K8s Service
-// and returns the response body.
-func (k *K8sClient) postToAgentWithResponse(ctx context.Context, ns, agentName, path, body string) ([]byte, error) {
+// postToAgentWithResponse makes a direct HTTP POST to an agent pod and returns the response body.
+func (k *K8sClient) postToAgentWithResponse(ctx context.Context, podIP, path, body string) ([]byte, error) {
 	if os.Getenv("LOCAL") == "true" {
 		return nil, fmt.Errorf("LOCAL mode: skipping direct pod HTTP")
 	}
-	url := agentHTTPBase(ns, agentName) + path
+	url := fmt.Sprintf("http://%s:8000%s", podIP, path)
 
 	timeoutCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
@@ -988,23 +778,28 @@ func (k *K8sClient) postToAgentWithResponse(ctx context.Context, ns, agentName, 
 
 // ApplyAgentConfig sends a config update to the agent's FastAPI /config endpoint,
 // falling back to an in-pod curl if the direct HTTP call fails.
-func (k *K8sClient) ApplyAgentConfig(ctx context.Context, ns, podName, agentName string, configPayload string) error {
-	err := k.postToAgent(ctx, ns, agentName, "/config", configPayload)
+func (k *K8sClient) ApplyAgentConfig(ctx context.Context, ns, podName, podIP string, configPayload string) error {
+	err := k.postToAgent(ctx, podIP, "/config", configPayload)
 	if err != nil {
-		// Fallback: kubectl exec curl inside the pod (uses $AGENT_PORT)
-		_, execErr := k.execInPodCurl(ctx, ns, podName, agentName, "POST", "/config", configPayload)
-		return execErr
+		// Fallback: kubectl exec curl inside the pod
+		return k.execInPod(ctx, ns, podName, "curl", "-s", "-X", "POST",
+			"-H", "Content-Type: application/json",
+			"-d", configPayload,
+			"http://localhost:8000/config")
 	}
 	return nil
 }
 
 // ApplyAgentConfigGetContextWindow sends a config update and returns the context_window from the response.
 // Returns 0 if the agent is unreachable or the field is absent.
-func (k *K8sClient) ApplyAgentConfigGetContextWindow(ctx context.Context, ns, podName, agentName string, configPayload string) int64 {
-	respBody, err := k.postToAgentWithResponse(ctx, ns, agentName, "/config", configPayload)
+func (k *K8sClient) ApplyAgentConfigGetContextWindow(ctx context.Context, ns, podName, podIP string, configPayload string) int64 {
+	respBody, err := k.postToAgentWithResponse(ctx, podIP, "/config", configPayload)
 	if err != nil {
 		// Fallback via exec — capture stdout to still get context_window
-		out, execErr := k.execInPodCurl(ctx, ns, podName, agentName, "POST", "/config", configPayload)
+		out, execErr := k.execInPodWithOutput(ctx, ns, podName, "curl", "-s", "-X", "POST",
+			"-H", "Content-Type: application/json",
+			"-d", configPayload,
+			"http://localhost:8000/config")
 		if execErr != nil {
 			return 0
 		}
@@ -1498,22 +1293,6 @@ func (k *K8sClient) PatchAgentContextWindow(ctx context.Context, ns, agentName s
 	}
 	original := agent.DeepCopy()
 	agent.Status.ModelContextWindow = contextWindow
-	return k.client.Status().Patch(ctx, agent, client.MergeFrom(original))
-}
-
-// PatchAgentPhase sets Status.Phase (and optionally Message) on a KomputerAgent.
-// Used by the API to drive squad-member sleep/wake transitions, since the agent
-// controller skips squad-managed agents.
-func (k *K8sClient) PatchAgentPhase(ctx context.Context, ns, agentName string, phase komputerv1alpha1.KomputerAgentPhase, message string) error {
-	agent := &komputerv1alpha1.KomputerAgent{}
-	if err := k.client.Get(ctx, types.NamespacedName{Name: agentName, Namespace: ns}, agent); err != nil {
-		return err
-	}
-	original := agent.DeepCopy()
-	agent.Status.Phase = phase
-	if message != "" {
-		agent.Status.Message = message
-	}
 	return k.client.Status().Patch(ctx, agent, client.MergeFrom(original))
 }
 

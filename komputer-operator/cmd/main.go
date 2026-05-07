@@ -39,7 +39,6 @@ import (
 
 	komputerv1alpha1 "github.com/komputer-ai/komputer-operator/api/v1alpha1"
 	"github.com/komputer-ai/komputer-operator/internal/controller"
-	komputerwebhooks "github.com/komputer-ai/komputer-operator/internal/webhooks"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -203,18 +202,9 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Read the operator's own namespace via the downward API. Helm always sets this;
-	// fall back to "default" with a warning if running outside a cluster (e.g. local dev).
-	controlNamespace := os.Getenv("POD_NAMESPACE")
-	if controlNamespace == "" {
-		setupLog.Info("POD_NAMESPACE is unset; defaulting to \"default\". Set via downward API in production.")
-		controlNamespace = "default"
-	}
-
 	if err := (&controller.KomputerAgentReconciler{
-		Client:           mgr.GetClient(),
-		Scheme:           mgr.GetScheme(),
-		ControlNamespace: controlNamespace,
+		Client: mgr.GetClient(),
+		Scheme: mgr.GetScheme(),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "KomputerAgent")
 		os.Exit(1)
@@ -232,23 +222,6 @@ func main() {
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "KomputerSchedule")
 		os.Exit(1)
-	}
-	if err = (&controller.KomputerSquadReconciler{
-		Client: mgr.GetClient(),
-		Scheme: mgr.GetScheme(),
-	}).SetupWithManager(mgr); err != nil {
-		setupLog.Error(err, "unable to create controller", "controller", "KomputerSquad")
-		os.Exit(1)
-	}
-	// Webhooks are skipped when DISABLE_WEBHOOKS=true (typically for `make run` outside the cluster,
-	// where cert-manager-provisioned TLS certs aren't mounted and the API server can't call back anyway).
-	if os.Getenv("DISABLE_WEBHOOKS") == "true" {
-		setupLog.Info("webhooks disabled via DISABLE_WEBHOOKS=true")
-	} else {
-		if err := (&komputerwebhooks.KomputerSquadValidator{Client: mgr.GetClient()}).SetupWebhookWithManager(mgr); err != nil {
-			setupLog.Error(err, "unable to register webhook", "webhook", "KomputerSquad")
-			os.Exit(1)
-		}
 	}
 	// +kubebuilder:scaffold:builder
 

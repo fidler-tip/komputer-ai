@@ -7,7 +7,7 @@
 Name | Type
 ------------ | -------------
 `medium` | [V1StorageMedium](V1StorageMedium.md)
-`sizeLimit` | string
+`sizeLimit` | [ResourceQuantity](ResourceQuantity.md)
 
 ## Example
 

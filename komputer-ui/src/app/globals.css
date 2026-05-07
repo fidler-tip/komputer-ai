@@ -39,15 +39,6 @@
   --color-status-success: #34D399;
   --color-status-error: #F87171;
 
-  /*
-   * Outer shadow. On dark surfaces a black drop-shadow is invisible — we use
-   * a soft white outer glow instead. Light theme flips to a black drop-shadow.
-   */
-  --shadow-color: 255, 255, 255;
-  --shadow-strength: 0.06;
-  /* Inset / depth shadow — always darker than the surface, regardless of theme. */
-  --shadow-inset-color: 0, 0, 0;
-
   /* Radii — slightly less round, more industrial */
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -56,51 +47,9 @@
   --radius-full: 9999px;
 }
 
-/*
- * Light theme — opt-in via <html data-theme="light">.
- * Overrides only the dark defaults above; everything else inherits.
- * POC scope: dashboard page. Other pages will look weird; that is expected.
- */
-:root[data-theme="light"] {
-  --color-brand-blue: #2d6cb8;
-  --color-brand-blue-light: #3f85d9;
-  --color-brand-blue-glow: rgba(45, 108, 184, 0.12);
-  --color-brand-blue-intense: rgba(45, 108, 184, 0.25);
-
-  --color-brand-violet: #6d3fc4;
-  --color-brand-violet-light: #8B5CF6;
-  --color-brand-violet-glow: rgba(109, 63, 196, 0.10);
-  --color-brand-violet-intense: rgba(109, 63, 196, 0.25);
-  --color-brand-violet-subtle: rgba(109, 63, 196, 0.06);
-
-  --color-bg: #fafaf7;
-  --color-bg-subtle: #f3f3ef;
-  --color-surface: #ffffff;
-  --color-surface-hover: #f3f3ef;
-  --color-surface-raised: #ffffff;
-  --color-border: #e2e2dc;
-  --color-border-hover: #c8c8c0;
-  --color-border-light: rgba(0, 0, 0, 0.04);
-
-  --color-text: #1a1a24;
-  --color-text-secondary: #5a5a70;
-  --color-text-muted: #8a8a9c;
-
-  --color-status-running: #059669;
-  --color-status-pending: #d97706;
-  --color-status-sleeping: #d97706;
-  --color-status-success: #059669;
-  --color-status-error: #dc2626;
-
-  /* Outer drop-shadow on light surfaces: neutral hue, soft. */
-  --shadow-color: 0, 0, 0;
-  --shadow-strength: 0.08;
-  --shadow-inset-color: 0, 0, 0;
-}
-
 @layer base {
   body {
-    background: var(--color-bg);
+    background: radial-gradient(ellipse 80% 60% at 70% 20%, rgba(139, 92, 246, 0.04), transparent 70%) var(--color-bg);
     color: var(--color-text);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -168,175 +117,6 @@
     animation: shine 6s linear infinite;
   }
 
-  /*
-   * Periodic diagonal highlight sweep across a button surface, paired with a
-   * subtle color tint during the sweep. The button briefly shifts toward the
-   * brighter brand-blue and a soft glow shadow appears, in sync with the
-   * diagonal stripe pseudo-element.
-   */
-  @keyframes button-glint {
-    0%, 70%   { transform: translateX(-150%) skewX(-20deg); opacity: 0; }
-    75%       { opacity: 0.9; }
-    100%      { transform: translateX(250%) skewX(-20deg); opacity: 0; }
-  }
-  @keyframes button-glint-tint {
-    0%, 70%, 100% {
-      background-color: rgba(63, 133, 217, 0.8);
-      box-shadow: 0 0 0 1px rgba(63,133,217,0.3), 0 2px 8px rgba(0,0,0,0.2);
-    }
-    75%, 90% {
-      background-color: rgba(90, 155, 230, 0.95);
-      box-shadow:
-        0 0 0 1px rgba(90,155,230,0.6),
-        0 0 24px rgba(90,155,230,0.45),
-        0 4px 12px rgba(0,0,0,0.2);
-    }
-  }
-  .button-glint {
-    position: relative;
-    overflow: hidden;
-    isolation: isolate;
-    animation: button-glint-tint 5s ease-in-out infinite;
-  }
-  .button-glint::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(255, 255, 255, 0.0) 30%,
-      rgba(255, 255, 255, 0.55) 50%,
-      rgba(255, 255, 255, 0.0) 70%,
-      transparent 100%
-    );
-    width: 40%;
-    animation: button-glint 5s ease-in-out infinite;
-    z-index: 1;
-  }
-  .button-glint > * {
-    position: relative;
-    z-index: 2;
-  }
-
-  /*
-   * Animate text appearance inside a textarea when content is set programmatically
-   * (e.g. clicking a prompt pill). Uses color + text-shadow so only the glyphs
-   * blur in — border, bg, and shadow stay still.
-   */
-  /* Animate only the glyphs inside a <textarea> by hiding the real text
-     (color: transparent) and rendering a blurred copy via text-shadow.
-     The shadow shrinks to 0 to "focus" the text in. Driven by remounting
-     the textarea with a fresh `key` so the animation always plays from
-     scratch — see personal-agent-prompt.tsx. */
-  @keyframes text-blur-in {
-    from {
-      color: transparent;
-      text-shadow: 0 0 8px var(--color-text);
-    }
-    to {
-      color: var(--color-text);
-      text-shadow: 0 0 0 var(--color-text);
-    }
-  }
-  .animate-text-blur-in {
-    animation: text-blur-in 320ms ease-out;
-  }
-
-  @keyframes text-blur-out {
-    from {
-      color: var(--color-text);
-      text-shadow: 0 0 0 var(--color-text);
-    }
-    to {
-      color: transparent;
-      text-shadow: 0 0 8px var(--color-text);
-    }
-  }
-  .animate-text-blur-out {
-    animation: text-blur-out 280ms ease-in forwards;
-  }
-
-  /*
-   * Floating-bubble animations for the dashboard streaming preview.
-   * Bubbles slide in from above with a soft blur, then settle into a
-   * gentle vertical idle motion to feel like they're floating.
-   */
-  @keyframes bubble-blur-slide-in {
-    from {
-      opacity: 0;
-      transform: translateY(-12px) scale(0.96);
-      filter: blur(6px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-      filter: blur(0);
-    }
-  }
-  @keyframes bubble-blur-slide-out {
-    from {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-      filter: blur(0);
-    }
-    to {
-      opacity: 0;
-      transform: translateY(-12px) scale(0.96);
-      filter: blur(6px);
-    }
-  }
-  @keyframes bubble-float {
-    0%, 100% { transform: translateY(0); }
-    50%      { transform: translateY(-3px); }
-  }
-  .animate-bubble-in {
-    animation: bubble-blur-slide-in 360ms cubic-bezier(0.2, 0.7, 0.3, 1);
-  }
-  .animate-bubble-out {
-    animation: bubble-blur-slide-out 280ms ease-in forwards;
-  }
-  .animate-bubble-float {
-    animation: bubble-float 4s ease-in-out infinite;
-  }
-
-  /* Pulsing dots for the "thinking" bubble. */
-  @keyframes thinking-dot {
-    0%, 80%, 100% { opacity: 0.25; transform: scale(0.85); }
-    40%           { opacity: 1;    transform: scale(1);    }
-  }
-  .thinking-dot {
-    animation: thinking-dot 1.4s ease-in-out infinite;
-  }
-  .thinking-dot-1 { animation-delay: 0s;    }
-  .thinking-dot-2 { animation-delay: 0.18s; }
-  .thinking-dot-3 { animation-delay: 0.36s; }
-
-  /* Animated check mark for the "done" bubble — draws the path in. */
-  @keyframes check-pop {
-    0%   { transform: scale(0.4); opacity: 0; }
-    60%  { transform: scale(1.15); opacity: 1; }
-    100% { transform: scale(1); opacity: 1; }
-  }
-  .animate-check-pop {
-    animation: check-pop 360ms cubic-bezier(0.2, 0.8, 0.3, 1.2);
-  }
-
-  /*
-   * One-shot emerald glow pulse on the status bubble when it transitions to
-   * "Done ✓". Pulses outward twice and settles, drawing the user's eye.
-   */
-  @keyframes done-glow-pump {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
-    20%      { box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.18), 0 0 24px rgba(52, 211, 153, 0.4); }
-    50%      { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
-    70%      { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0.12), 0 0 28px rgba(52, 211, 153, 0.35); }
-  }
-  .animate-done-glow-pump {
-    animation: done-glow-pump 1800ms ease-out;
-  }
-
   .glow-magic:hover {
     box-shadow: 0 0 20px rgba(63, 133, 217, 0.06), 0 0 40px rgba(139, 92, 246, 0.04);
   }
@@ -344,11 +124,6 @@
   /* Markdown prose inside chat bubbles */
   .prose-chat {
     line-height: 1.6;
-    /* Allow long URLs and unbroken tokens to wrap so the chat never forces
-       horizontal scroll on its container. */
-    overflow-wrap: anywhere;
-    word-break: break-word;
-    min-width: 0;
   }
   .prose-chat > :first-child { margin-top: 0; }
   .prose-chat > :last-child { margin-bottom: 0; }
@@ -374,19 +149,13 @@
     padding: 0.75em 1em;
     background: var(--color-bg);
     border-radius: var(--radius-sm);
-    /* Wrap long lines instead of inducing horizontal scroll on the pane. */
-    white-space: pre-wrap;
-    word-break: break-word;
-    overflow-wrap: anywhere;
+    overflow-x: auto;
     font-size: 0.85em;
   }
   .prose-chat pre code {
     background: none;
     padding: 0;
     color: var(--color-text);
-    white-space: pre-wrap;
-    word-break: break-word;
-    overflow-wrap: anywhere;
   }
 
   .prose-chat ul, .prose-chat ol {
@@ -429,7 +198,6 @@
 
   .prose-chat table {
     width: 100%;
-    table-layout: fixed;
     border-collapse: collapse;
     margin: 0.5em 0;
     font-size: 0.9em;
@@ -438,8 +206,6 @@
     border: 1px solid var(--color-border);
     padding: 0.3em 0.6em;
     text-align: left;
-    word-break: break-word;
-    overflow-wrap: anywhere;
   }
   .prose-chat th {
     background: var(--color-bg);

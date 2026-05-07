@@ -24,16 +24,12 @@ export interface AgentResponse {
   instructions?: string;
   systemPrompt?: string;
   createdAt: string;
-  completionTime?: string;
   priority?: number;
   queuePosition?: number;
   queueReason?: string;
   podSpec?: Record<string, unknown>;
   storage?: StorageOverride;
-  squad?: boolean;
-  squadName?: string;
   errors?: string[];
-  labels?: Record<string, string>;
 }
 
 export interface AgentListResponse {
@@ -115,7 +111,6 @@ export interface CreateAgentRequest {
   priority?: number;
   podSpec?: Record<string, unknown>;
   storage?: StorageOverride;
-  labels?: Record<string, string>;
 }
 
 export interface CreateScheduleRequest {
@@ -147,7 +142,6 @@ export interface PatchAgentRequest {
   priority?: number;
   podSpec?: Record<string, unknown>;
   storage?: StorageOverride;
-  labels?: Record<string, string>;
 }
 
 export interface ConnectorResponse {
@@ -276,39 +270,6 @@ export interface ConnectorTemplate {
 
 export interface ConnectorTemplateListResponse {
   templates: ConnectorTemplate[];
-}
-
-export interface SquadMember {
-  name: string;
-  ready: boolean;
-  taskStatus?: string;
-}
-
-export interface Squad {
-  name: string;
-  namespace: string;
-  phase: 'Pending' | 'Running' | 'Orphaned' | 'Failed';
-  podName?: string;
-  members: SquadMember[];
-  orphanTTL?: string;
-  orphanedSince?: string;
-  message?: string;
-  breakUpRequested?: boolean;
-  createdAt: string;
-}
-
-export interface SquadListResponse {
-  squads: Squad[];
-}
-
-export interface CreateSquadRequest {
-  name: string;
-  namespace?: string;
-  members: Array<
-    | { ref: { name: string; namespace?: string }; name?: string }
-    | { spec: unknown; name?: string }
-  >;
-  orphanTTL?: string;
 }
 
 export interface TaskBreakdown {

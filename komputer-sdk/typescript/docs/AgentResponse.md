@@ -6,12 +6,10 @@
 
 Name | Type
 ------------ | -------------
-`completionTime` | string
 `connectors` | Array&lt;string&gt;
 `createdAt` | string
 `errors` | Array&lt;string&gt;
 `instructions` | string
-`labels` | { [key: string]: string; }
 `lastTaskCostUSD` | string
 `lastTaskMessage` | string
 `lifecycle` | string
@@ -26,8 +24,6 @@ Name | Type
 `queueReason` | string
 `secrets` | Array&lt;string&gt;
 `skills` | Array&lt;string&gt;
-`squad` | boolean
-`squadName` | string
 `status` | string
 `storage` | [V1alpha1StorageSpec](V1alpha1StorageSpec.md)
 `systemPrompt` | string
@@ -42,12 +38,10 @@ import type { AgentResponse } from '@komputer-ai/sdk'
 
 // TODO: Update the object below with actual values
 const example = {
-  "completionTime": null,
   "connectors": null,
   "createdAt": null,
   "errors": null,
   "instructions": null,
-  "labels": null,
   "lastTaskCostUSD": null,
   "lastTaskMessage": null,
   "lifecycle": null,
@@ -62,8 +56,6 @@ const example = {
   "queueReason": null,
   "secrets": null,
   "skills": null,
-  "squad": null,
-  "squadName": null,
   "status": null,
   "storage": null,
   "systemPrompt": null,

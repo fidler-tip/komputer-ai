@@ -5,12 +5,10 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**completion_time** | **str** |  | [optional] 
 **connectors** | **List[str]** | KomputerConnector names attached to this agent | [optional] 
 **created_at** | **str** |  | [optional] 
 **errors** | **List[str]** | Errors are non-fatal failures that occurred during the request (e.g. CR was patched but live-pod sync failed). The CR change still took effect; the UI can surface these as toasts so the user knows something didn&#39;t fully apply. | [optional] 
 **instructions** | **str** | User task (spec.instructions) | [optional] 
-**labels** | **Dict[str, str]** |  | [optional] 
 **last_task_cost_usd** | **str** |  | [optional] 
 **last_task_message** | **str** |  | [optional] 
 **lifecycle** | **str** |  | [optional] 
@@ -25,8 +23,6 @@ Name | Type | Description | Notes
 **queue_reason** | **str** |  | [optional] 
 **secrets** | **List[str]** | Key names from K8s Secrets (not values) | [optional] 
 **skills** | **List[str]** | KomputerSkill names attached to this agent | [optional] 
-**squad** | **bool** | True when this agent is managed by a KomputerSquad | [optional] 
-**squad_name** | **str** | Name of the squad managing this agent (when Squad&#x3D;true) | [optional] 
 **status** | **str** |  | [optional] 
 **storage** | [**V1alpha1StorageSpec**](V1alpha1StorageSpec.md) |  | [optional] 
 **system_prompt** | **str** | Custom system prompt (spec.systemPrompt) | [optional] 

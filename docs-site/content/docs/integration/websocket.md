@@ -1,1 +1,0 @@
-../../../../docs/integration/websocket.md

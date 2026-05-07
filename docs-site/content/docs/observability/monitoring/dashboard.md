@@ -1,1 +1,0 @@
-../../../../../docs/observability/monitoring/dashboard.md

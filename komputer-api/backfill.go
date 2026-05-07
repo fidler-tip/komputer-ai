@@ -15,7 +15,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/redis/go-redis/v9"
@@ -27,9 +26,10 @@ func fetchSessionEvents(ctx context.Context, k8s *K8sClient, ns, podName, sessio
 	var raw []byte
 
 	// Try HTTP first (skipped instantly in LOCAL mode).
-	if os.Getenv("LOCAL") != "true" {
+	podIP, _ := k8s.GetAgentPodIP(ctx, ns, podName)
+	if podIP != "" {
 		historyPath := fmt.Sprintf("/history?limit=%d&session_id=%s", limit, sessionID)
-		respBody, err := k8s.getFromAgent(ctx, ns, agentName, historyPath)
+		respBody, err := k8s.getFromAgent(ctx, podIP, historyPath)
 		if err == nil {
 			var result struct {
 				Events []struct {

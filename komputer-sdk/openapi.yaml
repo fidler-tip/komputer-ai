@@ -1487,370 +1487,6 @@ paths:
       tags:
       - skills
       x-codegen-request-body-name: request
-  /squads:
-    get:
-      description: Returns all squads with their current status. Pass ?namespace=
-        to filter; omit for all namespaces.
-      operationId: listSquads
-      parameters:
-      - description: Kubernetes namespace
-        in: query
-        name: namespace
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SquadListResponse"
-          description: List of squads
-        "500":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Internal error
-      summary: List squads
-      tags:
-      - squads
-    post:
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateSquadRequest"
-        description: Squad creation request
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SquadResponse"
-          description: Created squad
-        "400":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Bad request
-        "409":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Squad already exists
-        "500":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Internal error
-      tags:
-      - squads
-      x-codegen-request-body-name: request
-  /squads/{name}:
-    delete:
-      description: Deletes the squad CR. The operator will clean up the shared pod.
-      operationId: deleteSquad
-      parameters:
-      - description: Squad name
-        in: path
-        name: name
-        required: true
-        schema:
-          type: string
-      - description: Kubernetes namespace
-        in: query
-        name: namespace
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Squad deleted
-        "404":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Squad not found
-        "500":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Internal error
-      summary: Delete squad
-      tags:
-      - squads
-    get:
-      description: Returns the current status and member list for a single squad.
-      operationId: getSquad
-      parameters:
-      - description: Squad name
-        in: path
-        name: name
-        required: true
-        schema:
-          type: string
-      - description: Kubernetes namespace
-        in: query
-        name: namespace
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SquadResponse"
-          description: Squad details
-        "404":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Squad not found
-        "500":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Internal error
-      summary: Get squad details
-      tags:
-      - squads
-    patch:
-      description: Replaces the member list and/or orphanTTL on an existing squad.
-        Retries once on 409 conflict.
-      operationId: patchSquad
-      parameters:
-      - description: Squad name
-        in: path
-        name: name
-        required: true
-        schema:
-          type: string
-      - description: Kubernetes namespace
-        in: query
-        name: namespace
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/PatchSquadRequest"
-        description: Fields to update
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SquadResponse"
-          description: Updated squad
-        "400":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Bad request
-        "404":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Squad not found
-        "500":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Internal error
-      summary: Patch squad
-      tags:
-      - squads
-      x-codegen-request-body-name: request
-  /squads/{name}/break-up:
-    post:
-      description: Marks the squad for dissolution once all members are asleep.
-      operationId: breakUpSquad
-      parameters:
-      - description: Squad name
-        in: path
-        name: name
-        required: true
-        schema:
-          type: string
-      - description: Kubernetes namespace
-        in: query
-        name: namespace
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SquadResponse"
-          description: Squad with break-up flag set
-        "404":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Squad not found
-        "500":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Internal error
-      summary: Request squad break-up
-      tags:
-      - squads
-  /squads/{name}/members:
-    post:
-      description: Appends a member (by ref or inline spec) to the squad's member
-        list.
-      operationId: addSquadMember
-      parameters:
-      - description: Squad name
-        in: path
-        name: name
-        required: true
-        schema:
-          type: string
-      - description: Kubernetes namespace
-        in: query
-        name: namespace
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AddSquadMemberRequest"
-        description: Member to add
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SquadResponse"
-          description: Updated squad
-        "400":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Bad request
-        "404":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Squad not found
-        "500":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Internal error
-      summary: Add squad member
-      tags:
-      - squads
-      x-codegen-request-body-name: request
-  /squads/{name}/members/{agent}:
-    delete:
-      description: Removes the named member from the squad's member list (matched
-        by ref.name or spec-based name).
-      operationId: removeSquadMember
-      parameters:
-      - description: Squad name
-        in: path
-        name: name
-        required: true
-        schema:
-          type: string
-      - description: Agent name to remove
-        in: path
-        name: agent
-        required: true
-        schema:
-          type: string
-      - description: Kubernetes namespace
-        in: query
-        name: namespace
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SquadResponse"
-          description: Updated squad
-        "404":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Squad or member not found
-        "500":
-          content:
-            application/json:
-              schema:
-                additionalProperties:
-                  type: string
-                type: object
-          description: Internal error
-      summary: Remove squad member
-      tags:
-      - squads
   /templates:
     get:
       description: Returns all agent templates (both namespace-scoped and cluster-scoped)
@@ -1924,16 +1560,6 @@ components:
             +optional
           type: string
       type: object
-    AddSquadMemberRequest:
-      properties:
-        name:
-          description: Name is the desired KomputerAgent name when Spec is set. Optional.
-          type: string
-        ref:
-          $ref: "#/components/schemas/v1alpha1.KomputerSquadMemberRef"
-        spec:
-          $ref: "#/components/schemas/v1alpha1.KomputerAgentSpec"
-      type: object
     AgentListResponse:
       example:
         agents:
@@ -1941,27 +1567,11 @@ components:
           connectors:
           - connectors
           - connectors
+          queuePosition: 4
           totalCostUSD: totalCostUSD
           storage:
             size: size
             storageClassName: storageClassName
-          lifecycle: lifecycle
-          skills:
-          - skills
-          - skills
-          completionTime: completionTime
-          createdAt: createdAt
-          memories:
-          - memories
-          - memories
-          modelContextWindow: 0
-          queueReason: queueReason
-          model: model
-          lastTaskCostUSD: lastTaskCostUSD
-          lastTaskMessage: lastTaskMessage
-          taskStatus: taskStatus
-          squadName: squadName
-          queuePosition: 4
           podSpec:
             dnsPolicy: "{}"
             nodeName: nodeName
@@ -2587,41 +2197,36 @@ components:
           - secrets
           - secrets
           totalTokens: 7
-          labels:
-            key: labels
+          lifecycle: lifecycle
+          skills:
+          - skills
+          - skills
+          createdAt: createdAt
           systemPrompt: systemPrompt
-          squad: true
+          memories:
+          - memories
+          - memories
           name: name
           namespace: namespace
+          modelContextWindow: 0
+          queueReason: queueReason
+          model: model
+          lastTaskCostUSD: lastTaskCostUSD
           errors:
           - errors
           - errors
+          lastTaskMessage: lastTaskMessage
+          taskStatus: taskStatus
           status: status
         - instructions: instructions
           connectors:
           - connectors
           - connectors
+          queuePosition: 4
           totalCostUSD: totalCostUSD
           storage:
             size: size
             storageClassName: storageClassName
-          lifecycle: lifecycle
-          skills:
-          - skills
-          - skills
-          completionTime: completionTime
-          createdAt: createdAt
-          memories:
-          - memories
-          - memories
-          modelContextWindow: 0
-          queueReason: queueReason
-          model: model
-          lastTaskCostUSD: lastTaskCostUSD
-          lastTaskMessage: lastTaskMessage
-          taskStatus: taskStatus
-          squadName: squadName
-          queuePosition: 4
           podSpec:
             dnsPolicy: "{}"
             nodeName: nodeName
@@ -3247,15 +2852,26 @@ components:
           - secrets
           - secrets
           totalTokens: 7
-          labels:
-            key: labels
+          lifecycle: lifecycle
+          skills:
+          - skills
+          - skills
+          createdAt: createdAt
           systemPrompt: systemPrompt
-          squad: true
+          memories:
+          - memories
+          - memories
           name: name
           namespace: namespace
+          modelContextWindow: 0
+          queueReason: queueReason
+          model: model
+          lastTaskCostUSD: lastTaskCostUSD
           errors:
           - errors
           - errors
+          lastTaskMessage: lastTaskMessage
+          taskStatus: taskStatus
           status: status
       properties:
         agents:
@@ -3269,27 +2885,11 @@ components:
         connectors:
         - connectors
         - connectors
+        queuePosition: 4
         totalCostUSD: totalCostUSD
         storage:
           size: size
           storageClassName: storageClassName
-        lifecycle: lifecycle
-        skills:
-        - skills
-        - skills
-        completionTime: completionTime
-        createdAt: createdAt
-        memories:
-        - memories
-        - memories
-        modelContextWindow: 0
-        queueReason: queueReason
-        model: model
-        lastTaskCostUSD: lastTaskCostUSD
-        lastTaskMessage: lastTaskMessage
-        taskStatus: taskStatus
-        squadName: squadName
-        queuePosition: 4
         podSpec:
           dnsPolicy: "{}"
           nodeName: nodeName
@@ -3915,19 +3515,28 @@ components:
         - secrets
         - secrets
         totalTokens: 7
-        labels:
-          key: labels
+        lifecycle: lifecycle
+        skills:
+        - skills
+        - skills
+        createdAt: createdAt
         systemPrompt: systemPrompt
-        squad: true
+        memories:
+        - memories
+        - memories
         name: name
         namespace: namespace
+        modelContextWindow: 0
+        queueReason: queueReason
+        model: model
+        lastTaskCostUSD: lastTaskCostUSD
         errors:
         - errors
         - errors
+        lastTaskMessage: lastTaskMessage
+        taskStatus: taskStatus
         status: status
       properties:
-        completionTime:
-          type: string
         connectors:
           description: KomputerConnector names attached to this agent
           items:
@@ -3946,10 +3555,6 @@ components:
         instructions:
           description: User task (spec.instructions)
           type: string
-        labels:
-          additionalProperties:
-            type: string
-          type: object
         lastTaskCostUSD:
           type: string
         lastTaskMessage:
@@ -3987,12 +3592,6 @@ components:
           items:
             type: string
           type: array
-        squad:
-          description: True when this agent is managed by a KomputerSquad
-          type: boolean
-        squadName:
-          description: Name of the squad managing this agent (when Squad=true)
-          type: string
         status:
           type: string
         storage:
@@ -4064,14 +3663,6 @@ components:
           type: array
         instructions:
           type: string
-        labels:
-          additionalProperties:
-            type: string
-          description: |-
-            Labels are user-defined key=value labels passed through to the agent CR.
-            Reserved-prefix keys (komputer.ai/*) are rejected except for
-            "komputer.ai/personal-agent" which is allow-listed.
-          type: object
         lifecycle:
           description: "\"\", \"Sleep\", or \"AutoDelete\""
           type: string
@@ -4234,23 +3825,6 @@ components:
       - description
       - name
       type: object
-    CreateSquadRequest:
-      properties:
-        members:
-          items:
-            $ref: "#/components/schemas/v1alpha1.KomputerSquadMember"
-          type: array
-        name:
-          type: string
-        namespace:
-          type: string
-        orphanTTL:
-          description: duration string e.g. "10m"
-          type: string
-      required:
-      - members
-      - name
-      type: object
     MemoryResponse:
       example:
         createdAt: createdAt
@@ -4399,10 +3973,6 @@ components:
           type: array
         instructions:
           type: string
-        labels:
-          additionalProperties:
-            type: string
-          type: object
         lifecycle:
           type: string
         memories:
@@ -4452,15 +4022,6 @@ components:
         content:
           type: string
         description:
-          type: string
-      type: object
-    PatchSquadRequest:
-      properties:
-        members:
-          items:
-            $ref: "#/components/schemas/v1alpha1.KomputerSquadMember"
-          type: array
-        orphanTTL:
           type: string
       type: object
     ScheduleListResponse:
@@ -4672,102 +4233,6 @@ components:
         namespace:
           type: string
       type: object
-    SquadListResponse:
-      example:
-        squads:
-        - phase: phase
-          createdAt: createdAt
-          breakUpRequested: true
-          members:
-          - ready: true
-            name: name
-            taskStatus: taskStatus
-          - ready: true
-            name: name
-            taskStatus: taskStatus
-          name: name
-          namespace: namespace
-          orphanedSince: orphanedSince
-          podName: podName
-          orphanTTL: orphanTTL
-          message: message
-        - phase: phase
-          createdAt: createdAt
-          breakUpRequested: true
-          members:
-          - ready: true
-            name: name
-            taskStatus: taskStatus
-          - ready: true
-            name: name
-            taskStatus: taskStatus
-          name: name
-          namespace: namespace
-          orphanedSince: orphanedSince
-          podName: podName
-          orphanTTL: orphanTTL
-          message: message
-      properties:
-        squads:
-          items:
-            $ref: "#/components/schemas/SquadResponse"
-          type: array
-      type: object
-    SquadMemberResponse:
-      example:
-        ready: true
-        name: name
-        taskStatus: taskStatus
-      properties:
-        name:
-          type: string
-        ready:
-          type: boolean
-        taskStatus:
-          type: string
-      type: object
-    SquadResponse:
-      example:
-        phase: phase
-        createdAt: createdAt
-        breakUpRequested: true
-        members:
-        - ready: true
-          name: name
-          taskStatus: taskStatus
-        - ready: true
-          name: name
-          taskStatus: taskStatus
-        name: name
-        namespace: namespace
-        orphanedSince: orphanedSince
-        podName: podName
-        orphanTTL: orphanTTL
-        message: message
-      properties:
-        breakUpRequested:
-          type: boolean
-        createdAt:
-          type: string
-        members:
-          items:
-            $ref: "#/components/schemas/SquadMemberResponse"
-          type: array
-        message:
-          type: string
-        name:
-          type: string
-        namespace:
-          type: string
-        orphanTTL:
-          type: string
-        orphanedSince:
-          type: string
-        phase:
-          type: string
-        podName:
-          type: string
-      type: object
     UpdateSecretRequest:
       properties:
         data:
@@ -4778,6 +4243,27 @@ components:
           type: string
       required:
       - data
+      type: object
+    resource.Quantity:
+      properties:
+        Format:
+          enum:
+          - DecimalExponent
+          - BinarySI
+          - DecimalSI
+          type: string
+          x-enum-descriptions:
+          - "e.g., 12e6"
+          - "e.g., 12Mi (12 * 2^20)"
+          - "e.g., 12M  (12 * 10^6)"
+          x-enum-varnames:
+          - DecimalExponent
+          - BinarySI
+          - DecimalSI
+          x-enum-comments:
+            BinarySI: "e.g., 12Mi (12 * 2^20)"
+            DecimalExponent: "e.g., 12e6"
+            DecimalSI: "e.g., 12M  (12 * 10^6)"
       type: object
     v1.AWSElasticBlockStoreVolumeSource:
       properties:
@@ -5829,6 +5315,8 @@ components:
             +optional
           type: object
         sizeLimit:
+          allOf:
+          - $ref: "#/components/schemas/resource.Quantity"
           description: |-
             sizeLimit is the total amount of local storage required for this EmptyDir volume.
             The size limit is also applicable for memory medium.
@@ -5837,7 +5325,7 @@ components:
             The default is nil which means that the limit is undefined.
             More info: https://kubernetes.io/docs/concepts/storage/volumes#emptydir
             +optional
-          type: string
+          type: object
       type: object
     v1.EnvFromSource:
       example:
@@ -9456,17 +8944,19 @@ components:
             +optional
           type: string
         divisor:
+          allOf:
+          - $ref: "#/components/schemas/resource.Quantity"
           description: |-
             Specifies the output format of the exposed resources, defaults to "1"
             +optional
-          type: string
+          type: object
         resource:
           description: "Required: resource to select"
           type: string
       type: object
     v1.ResourceList:
       additionalProperties:
-        type: string
+        $ref: "#/components/schemas/resource.Quantity"
       type: object
     v1.ResourceName:
       enum:
@@ -11098,159 +10588,6 @@ components:
             When set, it must be a DNS label.
 
             +optional
-          type: string
-      type: object
-    v1alpha1.AgentLifecycle:
-      enum:
-      - ""
-      - Sleep
-      - AutoDelete
-      type: string
-      x-enum-varnames:
-      - AgentLifecycleDefault
-      - AgentLifecycleSleep
-      - AgentLifecycleAutoDelete
-    v1alpha1.KomputerAgentSpec:
-      properties:
-        connectors:
-          description: |-
-            Connectors is a list of KomputerConnector names to attach to this agent.
-            Names can be "name" (same namespace) or "namespace/name" (cross-namespace).
-            +optional
-          items:
-            type: string
-          type: array
-        instructions:
-          description: Instructions is the user's task for the Claude agent.
-          type: string
-        internalSystemPrompt:
-          description: |-
-            InternalSystemPrompt is the built-in system prompt set by the API (role prompt + memories).
-            +optional
-          type: string
-        labels:
-          additionalProperties:
-            type: string
-          description: |-
-            Labels are user-defined key=value labels attached to this agent and
-            propagated to all child resources (Pod, PVC, ConfigMap, Service).
-            Keys starting with "komputer.ai/" are reserved for system labels and
-            should not be set directly through the API.
-            +optional
-          type: object
-        lifecycle:
-          allOf:
-          - $ref: "#/components/schemas/v1alpha1.AgentLifecycle"
-          description: |-
-            Lifecycle controls what happens after task completion.
-            Empty (default) keeps the pod running, "Sleep" deletes the pod but keeps the PVC,
-            "AutoDelete" deletes the entire agent after task completion.
-            +kubebuilder:validation:Enum="";Sleep;AutoDelete
-            +optional
-          type: object
-        memories:
-          description: |-
-            Memories is a list of KomputerMemory names to attach to this agent.
-            Names can be "name" (same namespace) or "namespace/name" (cross-namespace).
-            +optional
-          items:
-            type: string
-          type: array
-        model:
-          description: |-
-            Model is the Claude model to use.
-            +kubebuilder:default="claude-sonnet-4-6"
-          type: string
-        officeManager:
-          description: |-
-            OfficeManager is the name of the manager agent that created this sub-agent.
-            When set, the operator creates/joins a KomputerOffice for the group.
-            +optional
-          type: string
-        podSpec:
-          allOf:
-          - $ref: "#/components/schemas/v1.PodSpec"
-          description: |-
-            PodSpec, when set, overrides the template's PodSpec for this agent.
-            Container fields are merged by name; non-zero fields from this PodSpec
-            override the template's container fields. Takes effect on next pod start
-            (existing pods are not mutated).
-            +optional
-          type: object
-        priority:
-          description: |-
-            Priority controls admission order when the template's maxConcurrentAgents
-            limit is reached. Higher number = admitted first (matches K8s PodPriority).
-            Ties broken by creationTimestamp (older first). Defaults to 0.
-            +kubebuilder:default=0
-            +optional
-          type: integer
-        role:
-          description: |-
-            Role is "manager" or "worker". Managers get orchestration tools.
-            Role is "manager" or "worker". Defaults to "manager" for top-level agents.
-            Sub-agents created by managers are explicitly set to "worker".
-            +kubebuilder:default="manager"
-            +kubebuilder:validation:Enum=worker;manager
-            +optional
-          type: string
-        secrets:
-          description: |-
-            Secrets is a list of K8s Secret names containing agent-specific secrets.
-            Each key in each secret is injected as an env var into the agent pod.
-            +optional
-          items:
-            type: string
-          type: array
-        skills:
-          description: |-
-            Skills is a list of KomputerSkill names to attach to this agent.
-            Names can be "name" (same namespace) or "namespace/name" (cross-namespace).
-            +optional
-          items:
-            type: string
-          type: array
-        storage:
-          allOf:
-          - $ref: "#/components/schemas/v1alpha1.StorageSpec"
-          description: |-
-            Storage, when set, overrides the template's storage settings for this agent.
-            Existing PVCs are expanded in place when the storage class supports it.
-            +optional
-          type: object
-        systemPrompt:
-          description: |-
-            SystemPrompt is a custom system prompt provided by the user, appended to the internal prompt.
-            +optional
-          type: string
-        templateRef:
-          description: |-
-            TemplateRef is the name of the KomputerAgentTemplate to use.
-            +kubebuilder:default="default"
-          type: string
-      type: object
-    v1alpha1.KomputerSquadMember:
-      properties:
-        name:
-          description: |-
-            Name is the desired KomputerAgent name when Spec is provided. When empty, the
-            operator generates "<squad>-member-<index>". Ignored when Ref is set.
-            +optional
-          type: string
-        ref:
-          allOf:
-          - $ref: "#/components/schemas/v1alpha1.KomputerSquadMemberRef"
-          description: Exactly one of Ref or Spec must be set.
-          type: object
-        spec:
-          $ref: "#/components/schemas/v1alpha1.KomputerAgentSpec"
-      type: object
-    v1alpha1.KomputerSquadMemberRef:
-      properties:
-        name:
-          type: string
-        namespace:
-          description: defaults to squad's namespace
           type: string
       type: object
     v1alpha1.StorageSpec:

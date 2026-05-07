@@ -14,6 +14,8 @@ operator:
   replicas: 1
   # -- Enable leader election for the operator. Required when replicas > 1 (HA mode).
   leaderElect: true
+  nodeSelector:
+    pool: tipalti-tools-arm
   resources:
     limits:
       cpu: 500m
@@ -28,6 +30,8 @@ api:
     tag: latest
     pullPolicy: IfNotPresent
   replicas: 1
+  nodeSelector:
+    pool: tipalti-tools-arm
   service:
     type: ClusterIP
     port: 8080
@@ -68,6 +72,8 @@ ui:
     tag: latest
     pullPolicy: IfNotPresent
   replicas: 1
+  nodeSelector:
+    pool: tipalti-tools-arm
   # -- API URL the UI connects to (runs in the browser, not in-cluster).
   # Default: http://localhost:8080 (for port-forward access).
   # Set to the API ingress URL for production (e.g. https://api.komputer.example.com).
@@ -125,6 +131,8 @@ agent:
 redis:
   enabled: true
   image: redis:7-alpine
+  nodeSelector:
+    pool: tipalti-tools-arm
   resources:
     limits:
       cpu: 250m
@@ -147,22 +155,12 @@ externalRedis:
   passwordSecret:
     name: ""
     key: password
-    # -- Namespace of the Redis password Secret.
-    # Defaults to the release namespace when empty.
-    namespace: ""
 
-# -- Anthropic API key secret (REQUIRED when not using Bedrock).
-# -- Reference to the Secret holding the Anthropic API key.
-# You create this secret out-of-band (see README); the operator mirrors it
-# into every agent namespace and injects ANTHROPIC_API_KEY automatically.
-# Required unless bedrock.enabled=true.
-anthropicKeySecret:
-  # -- Name of the Secret containing the Anthropic API key.
+# -- Anthropic API key secret reference (REQUIRED when not using Bedrock)
+# Create it first: kubectl create secret generic anthropic-api-key --from-literal=api-key=sk-ant-...
+anthropicApiKeySecret:
   name: ""
-  # -- Key inside the Secret.
   key: api-key
-  # -- Namespace of the Secret. Defaults to the release namespace when empty.
-  namespace: ""
 
 # -- AWS Bedrock configuration. When enabled, agents use Bedrock instead of the Anthropic API.
 # Auth: use IRSA on EKS (recommended) or provide AWS credentials via a secret.
@@ -229,31 +227,12 @@ metrics:
       intervalSeconds: 15
       bearerTokenSecret: ""  # name of K8s Secret with key 'token'
 
-webhooks:
-  # Validating admission webhook for KomputerSquad. RECOMMENDED: keep enabled.
-  #
-  # What it enforces:
-  #   - An agent cannot belong to more than one squad in the same namespace.
-  #
-  # Why it matters: without this guardrail, two squads can both claim the same
-  # agent. The squad controller will then race — each squad tries to set
-  # Phase=Squad on the agent and place it in its own Pod, causing the agent to
-  # flip between Pods and neither squad to stabilize. The webhook rejects the
-  # conflicting create/update at API admission time with a clear error.
-  #
-  # Requirements:
-  #   cert-manager must be installed. The chart provisions a self-signed
-  #   Issuer + Certificate that serves the webhook on HTTPS port 9443 and
-  #   injects the CA bundle into the ValidatingWebhookConfiguration.
-  #
-  # Disable only if you cannot install cert-manager and accept the risk of
-  # overlapping squads (rare in practice, but the failure mode is messy).
-  enabled: true
-
 # -- Default KomputerAgentClusterTemplate settings
 clusterTemplate:
   # -- PVC storage size for agent workspaces
   storageSize: 5Gi
+  nodeSelector:
+    pool: tipalti-tools-arm
   resources:
     requests:
       cpu: 500m
